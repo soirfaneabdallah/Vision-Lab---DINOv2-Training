@@ -94,11 +94,11 @@ $env:ROBOFLOW_API_KEY = "VOTRE_CLE"
 ```powershell
 python -m outils.vision.datasets download --dataset waste_detection
 python -m outils.vision.datasets download --dataset fish_detection
-python -m outils.vision.datasets download --dataset waste_classification
-python -m outils.vision.datasets download --dataset fish_classification
+python -m outils.vision.datasets download --dataset fish_detection_undp
+python -m outils.vision.datasets download --dataset fish_species_detection
 ```
 
-Kaggle nécessite une authentification configurée avec KaggleHub. Les datasets précis ne sont pas codés en dur : cela évite de télécharger silencieusement un jeu non vérifié, mal annoté ou soumis à une licence incompatible.
+Les sources Roboflow publiques sont préconfigurées dans `configs/datasets.example.yaml`. Définissez `ROBOFLOW_API_KEY` avant le téléchargement. Les sources Kaggle restent prises en charge par l'outil si vous ajoutez vos propres entrées dans le YAML. Vérifiez toujours les licences et les conventions d'annotation avant de fusionner les datasets.
 
 ### Vérifier les annotations de détection
 
