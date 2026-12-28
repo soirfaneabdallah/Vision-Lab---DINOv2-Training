@@ -1,6 +1,8 @@
 # Sources publiques préconfigurées, export Roboflow YOLOv8.
 # Vérifier les conditions d'utilisation, la version et les classes avant publication.
 downloads:
+  # Dataset de déchets : glass, organic et textile sont présents.
+  # Metal reste une classe générique, pas une classe "canette".
   waste_detection:
     provider: roboflow
     workspace: jerberts-workspace
@@ -9,8 +11,6 @@ downloads:
     format: yolov8
     output_dir: data/detection/waste
 
-  # Dataset de déchets plus proche des classes visées : glass, organic et textile.
-  # Metal reste une classe générique, pas une classe "canette".
   fish_detection:
     provider: roboflow
     workspace: brad-dwyer
