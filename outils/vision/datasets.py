@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import math
 import os
+import re
 import shutil
 from pathlib import Path
 
@@ -12,7 +14,7 @@ from PIL import Image
 from typing import Any
 
 import yaml
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import GroupShuffleSplit, train_test_split
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
 
@@ -562,6 +564,15 @@ def main() -> None:
         "--continue-on-error", action="store_true",
         help="Continuer les autres téléchargements si une source échoue.",
     )
+    ozfish = sub.add_parser("prepare-ozfish")
+    ozfish.add_argument("--images", required=True)
+    ozfish.add_argument("--metadata", required=True)
+    ozfish.add_argument("--output", required=True)
+    ozfish.add_argument("--label-level", choices=["family", "genus", "species"], default="family")
+    ozfish.add_argument("--min-groups", type=int, default=3)
+    ozfish.add_argument("--val", type=float, default=0.15)
+    ozfish.add_argument("--test", type=float, default=0.15)
+    ozfish.add_argument("--seed", type=int, default=42)
     split = sub.add_parser("split-classification")
     split.add_argument("--source", required=True)
     split.add_argument("--output", required=True)
@@ -605,6 +616,11 @@ def main() -> None:
         print(json.dumps(results, indent=2, ensure_ascii=False))
         if any(item["status"] == "failed" for item in results.values()):
             raise SystemExit(1)
+    elif args.command == "prepare-ozfish":
+        prepare_ozfish_classification(
+            args.images, args.metadata, args.output, args.label_level,
+            args.min_groups, args.val, args.test, args.seed
+        )
     elif args.command == "split-classification":
         prepare_classification_splits(
             args.source, args.output, args.val, args.test, args.seed
