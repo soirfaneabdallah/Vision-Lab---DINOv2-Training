@@ -170,6 +170,10 @@ def main():
         "--model", default="convnext_tiny",
         help="Nom d'un modèle timm préentraîné.",
     )
+    parser.add_argument(
+        "--weights", default=None,
+        help="Checkpoint de classification existant pour poursuivre le fine-tuning.",
+    )
     parser.add_argument("--epochs", type=int, default=40)
     parser.add_argument("--batch", type=int, default=32)
     parser.add_argument("--imgsz", type=int, default=224)
@@ -196,9 +200,38 @@ def main():
     train_loader, val_loader, test_loader, classes, train_targets = make_loaders(
         Path(args.data), args.imgsz, args.batch, args.workers
     )
-    model = timm.create_model(
-        args.model, pretrained=True, num_classes=len(classes)
-    ).to(device)
+    if args.weights:
+        checkpoint_path = Path(args.weights)
+        if not checkpoint_path.is_file():
+            raise FileNotFoundError(f"Checkpoint de départ introuvable : {checkpoint_path}")
+        source_checkpoint = torch.load(
+            checkpoint_path, map_location="cpu", weights_only=False
+        )
+        if source_checkpoint.get("model_name") != args.model:
+            raise ValueError(
+                f"Le checkpoint utilise {source_checkpoint.get('model_name')}, "
+                f"mais --model={args.model}."
+            )
+        source_classes = source_checkpoint.get("classes")
+        if not source_classes:
+            raise ValueError("Le checkpoint ne contient pas la liste de classes.")
+        model = timm.create_model(
+            args.model, pretrained=False, num_classes=len(source_classes)
+        )
+        model.load_state_dict(source_checkpoint["model"], strict=True)
+        if source_classes != classes:
+            model.reset_classifier(num_classes=len(classes))
+            print(
+                "Taxonomie différente : backbone transféré depuis le checkpoint, "
+                "nouvelle tête de classification initialisée."
+            )
+        else:
+            print("Taxonomie identique : backbone et tête chargés depuis le checkpoint.")
+    else:
+        model = timm.create_model(
+            args.model, pretrained=True, num_classes=len(classes)
+        )
+    model = model.to(device)
 
     # Phase 1 : entraîner uniquement la tête, puis dégeler le backbone.
     # Cette stratégie réduit le risque de détruire les représentations préentraînées
@@ -264,6 +297,7 @@ def main():
                     "model": model.state_dict(),
                     "model_name": args.model,
                     "classes": classes,
+                    "initialized_from": str(args.weights) if args.weights else "timm_pretrained",
                     "image_size": args.imgsz,
                     "best_val_acc": best_acc,
                     "best_val_macro_f1": best_f1,
@@ -284,6 +318,7 @@ def main():
     summary = {
         "model": args.model,
         "classes": classes,
+        "initialized_from": str(args.weights) if args.weights else "timm_pretrained",
         "class_weights": class_weights.tolist(),
         "best_val_acc": best_acc,
         "best_val_macro_f1": best_f1,
