@@ -17,6 +17,14 @@ downloads:
     format: yolov8
     output_dir: data/detection/fish_brackish
 
+  fish_detection_undp:
+    provider: roboflow
+    workspace: undp-annotate
+    project: fish-detection-vppw6
+    version: 4
+    format: yolov8
+    output_dir: data/detection/fish_undp
+
   fish_species_detection:
     provider: roboflow
     workspace: farhan-rizky-rhomadon
