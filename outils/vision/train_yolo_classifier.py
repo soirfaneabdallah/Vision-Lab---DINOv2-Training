@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 
 import torch
-from PIL import Image
+import numpy as np
+from sklearn.metrics import classification_report, confusion_matrix, f1_score
 from ultralytics import YOLO
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
@@ -109,15 +110,59 @@ def main() -> None:
         name=f"{args.name}_test",
         exist_ok=True,
     )
+    # Calculer aussi le macro-F1 et le rapport par classe sur le split test.
+    test_root = Path(info["root"]) / "test"
+    class_to_id = {name: index for index, name in enumerate(info["classes"])}
+    model_names = best_model.names
+    name_to_id = {
+        str(name): index for index, name in (
+            model_names.items() if isinstance(model_names, dict)
+            else enumerate(model_names)
+        )
+    }
+    y_true, y_pred = [], []
+    for class_name in info["classes"]:
+        source_dir = test_root / class_name
+        results = best_model.predict(
+            source=str(source_dir),
+            imgsz=args.imgsz,
+            device=device,
+            stream=True,
+            verbose=False,
+            save=False,
+        )
+        for result in results:
+            y_true.append(class_to_id[class_name])
+            predicted_name = str(model_names[int(result.probs.top1)])
+            y_pred.append(class_to_id.get(predicted_name, name_to_id[predicted_name]))
+
+    report = classification_report(
+        y_true,
+        y_pred,
+        labels=list(range(len(info["classes"]))),
+        target_names=info["classes"],
+        output_dict=True,
+        zero_division=0,
+    )
+    matrix = confusion_matrix(
+        y_true, y_pred, labels=list(range(len(info["classes"])))
+    )
     summary = {
         "weights": str(best_path.resolve()),
         "dataset": info["root"],
         "classes": info["classes"],
         "test_top1": float(metrics.top1),
         "test_top5": float(metrics.top5),
+        "test_macro_f1": float(f1_score(
+            y_true, y_pred, labels=list(range(len(info["classes"]))),
+            average="macro", zero_division=0
+        )),
+        "classification_report": report,
+        "confusion_matrix": matrix.tolist(),
     }
     output_dir = Path(args.project) / f"{args.name}_test"
     output_dir.mkdir(parents=True, exist_ok=True)
+    np.savetxt(output_dir / "confusion_matrix.csv", matrix, delimiter=",", fmt="%d")
     (output_dir / "metrics_summary.json").write_text(
         json.dumps(summary, indent=2), encoding="utf-8"
     )
