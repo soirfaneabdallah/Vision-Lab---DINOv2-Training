@@ -96,7 +96,7 @@ class DatasetUtilityTests(unittest.TestCase):
                     root / split / "images" / "scene.jpg"
                 )
                 (root / split / "labels" / "scene.txt").write_text(
-                    "0 0.5 0.5 0.5 0.5\\n1 0.3 0.3 0.2 0.2\\n",
+                    "0 0.5 0.5 0.5 0.5\n1 0.3 0.3 0.2 0.2\n",
                     encoding="utf-8",
                 )
             yaml_path = root / "data.yaml"
