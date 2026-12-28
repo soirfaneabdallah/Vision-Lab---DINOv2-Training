@@ -1,0 +1,89 @@
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+from PIL import Image
+
+from outils.vision.datasets import (
+    export_yolo_crops,
+    prepare_classification_splits,
+    validate_yolo_dataset,
+)
+
+
+class DatasetUtilityTests(unittest.TestCase):
+    def test_validate_yolo_dataset_respects_yaml_path(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "images/train").mkdir(parents=True)
+            (root / "images/val").mkdir(parents=True)
+            config = {
+                "path": ".",
+                "train": "images/train",
+                "val": "images/val",
+                "nc": 2,
+                "names": ["plastic", "metal"],
+            }
+            yaml_path = root / "data.yaml"
+            yaml_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+            result = validate_yolo_dataset(yaml_path)
+            self.assertEqual(result["nc"], 2)
+            self.assertEqual(result["names"][0], "plastic")
+
+    def test_export_yolo_crops_keeps_original_splits(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for split in ("train", "val", "test"):
+                (root / split / "images").mkdir(parents=True)
+                (root / split / "labels").mkdir(parents=True)
+                Image.new("RGB", (100, 80), (120, 80, 40)).save(
+                    root / split / "images" / "sample.jpg"
+                )
+                (root / split / "labels" / "sample.txt").write_text(
+                    "0 0.5 0.5 0.6 0.6\n1 0.25 0.25 0.2 0.2\n",
+                    encoding="utf-8",
+                )
+            config = {
+                "path": ".",
+                "train": "train/images",
+                "val": "val/images",
+                "test": "test/images",
+                "nc": 2,
+                "names": ["fish", "crab"],
+            }
+            yaml_path = root / "data.yaml"
+            yaml_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+            output = root / "crops"
+            counts = export_yolo_crops(
+                yaml_path, output, include_classes=["fish"]
+            )
+            self.assertEqual(counts["train"], 1)
+            self.assertEqual(counts["val"], 1)
+            self.assertEqual(counts["test"], 1)
+            self.assertTrue((output / "train/fish").is_dir())
+            self.assertFalse((output / "train/crab").exists())
+
+    def test_classification_split_copies_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "source"
+            for class_name in ("plastic", "metal"):
+                class_dir = source / class_name
+                class_dir.mkdir(parents=True)
+                for index in range(20):
+                    Image.new("RGB", (24, 24), (index, 50, 90)).save(
+                        class_dir / f"{index}.jpg"
+                    )
+            counts = prepare_classification_splits(
+                source, root / "splits", val_size=0.2, test_size=0.2
+            )
+            self.assertEqual(sum(counts.values()), 40)
+            self.assertEqual(len(list((root / "splits/train").rglob("*.jpg"))), counts["train"])
+            self.assertEqual(len(list(source.rglob("*.jpg"))), 40)
+
+
+if __name__ == "__main__":
+    unittest.main()
