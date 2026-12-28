@@ -202,8 +202,8 @@ def export_yolo_crops(
     if not root.is_absolute():
         root = (yaml_path.parent / root).resolve()
     output = Path(output_dir).resolve()
-    if output == root or root in output.parents:
-        raise ValueError("Le dossier de crops doit être séparé du dataset source.")
+    if output == root:
+        raise ValueError("Le dossier de crops ne peut pas être la racine du dataset source.")
 
     raw_names = cfg["names"]
     names = (
