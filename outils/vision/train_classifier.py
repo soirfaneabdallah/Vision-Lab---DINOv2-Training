@@ -73,6 +73,7 @@ def run_epoch(model, loader, criterion, optimizer, scaler, device, train: bool):
     model.train(train)
     total_loss, correct, count = 0.0, 0, 0
     all_targets, all_predictions = [], []
+    num_classes = None
     context = torch.enable_grad() if train else torch.inference_mode()
     with context:
         bar = tqdm(loader, desc="train" if train else "validation", leave=False)
@@ -87,6 +88,7 @@ def run_epoch(model, loader, criterion, optimizer, scaler, device, train: bool):
                 enabled=device.type == "cuda",
             ):
                 logits = model(images)
+                num_classes = logits.shape[1]
                 loss = criterion(logits, labels)
             if train:
                 scaler.scale(loss).backward()
@@ -103,7 +105,11 @@ def run_epoch(model, loader, criterion, optimizer, scaler, device, train: bool):
                 acc=f"{correct / max(count, 1):.3f}",
             )
     macro_f1 = f1_score(
-        all_targets, all_predictions, average="macro", zero_division=0
+        all_targets,
+        all_predictions,
+        labels=list(range(num_classes or 0)),
+        average="macro",
+        zero_division=0,
     )
     return total_loss / max(count, 1), correct / max(count, 1), float(macro_f1)
 
@@ -142,7 +148,10 @@ def evaluate_test(model, loader, criterion, device, classes, output: Path):
     summary = {
         "test_loss": total_loss / max(count, 1),
         "test_accuracy": float(np.mean(np.asarray(y_true) == np.asarray(y_pred))),
-        "test_macro_f1": float(f1_score(y_true, y_pred, average="macro", zero_division=0)),
+        "test_macro_f1": float(f1_score(
+            y_true, y_pred, labels=list(range(len(classes))),
+            average="macro", zero_division=0
+        )),
         "classification_report": report,
         "confusion_matrix": matrix.tolist(),
     }
@@ -173,6 +182,8 @@ def main():
 
     if args.batch < 1 or args.epochs < 1 or args.imgsz < 32:
         parser.error("--batch et --epochs doivent être positifs ; --imgsz >= 32.")
+    if args.freeze_epochs < 0 or args.freeze_epochs >= args.epochs:
+        parser.error("--freeze-epochs doit être compris entre 0 et epochs-1.")
 
     seed_everything(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
