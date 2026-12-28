@@ -4,15 +4,23 @@ Les sources ci-dessous sont des points de départ publics. Elles ne remplacent p
 
 ## Déchets — détection
 
-**YOLO Waste Detection — Garbage computer vision**
-- Source : https://universe.roboflow.com/garbage-computer-vision/yolo-waste-detection-ujoik-mormk
-- Workspace / projet : `garbage-computer-vision/yolo-waste-detection-ujoik-mormk`
-- Version configurée : 5 ; format export : YOLOv8
-- Classes annoncées : `paper`, `plastic`, `metal`, `other`
-- Page : 5 460 images affichées dans la vue d'ensemble, 13 104 images associées à la version 5 ; licence annoncée CC BY 4.0.
-- Limite : cette taxonomie n'est pas identique aux cinq classes du projet de déchets (canette, organique, plastique, textile, verre). Il faudra harmoniser les classes ou entraîner d'abord un détecteur à 4 catégories génériques. Ne pas fusionner arbitrairement `metal` avec canette ni `other` avec organique.
+**Waste Detection VIS — Jerberts Workspace**
+- Source : https://universe.roboflow.com/jerberts-workspace/waste-detection-vis
+- Workspace / projet : `jerberts-workspace/waste-detection-vis`
+- Version configurée : 4 ; export YOLOv8.
+- 12 366 images annoncées.
+- Classes : `Paper`, `Plastic`, `Glass`, `Metal`, `Cardboard`, `Battery`, `Organic`, `Other`, `Textile`.
+- Licence affichée : Public Domain sur la page du projet.
+- Intérêt : présence de verre, organique et textile, ce qui rapproche davantage le jeu des catégories du projet.
+- Limite : `Metal` ne signifie pas nécessairement `Canette`, et les classes `Paper`, `Cardboard`, `Battery`, `Other` ne doivent pas être forcées dans les cinq classes locales. Utiliser ce jeu comme préentraînement générique, puis fine-tuner sur des annotations locales explicitement harmonisées.
 
-La version 5 affiche aussi un modèle YOLOv11 et des résultats de modèle publiés par le contributeur ; ces résultats ne sont pas une garantie de performance sur les données locales. Le dépôt réentraîne les poids officiels préentraînés sur les annotations exportées, pas le modèle hébergé du contributeur.
+**TACO — Trash Annotations in Context (complément recommandé)**
+- Source officielle : https://zenodo.org/records/3587843
+- DOI : `10.5281/zenodo.3587843`
+- Environ 1 500 images, avec annotations de segmentation d'instances COCO convertibles en boîtes.
+- Licence : CC BY 4.0.
+- Classes fines incluant notamment canettes, bouteilles en verre, plastiques et nombreux emballages.
+- Limite : petit dataset et taxonomie hiérarchique ; certaines catégories locales (notamment textile et organique) ne sont pas couvertes de façon suffisante. Conserver les catégories originales tant qu'une table de correspondance validée n'a pas été définie.
 
 ## Poissons — détection générique sous-marine
 
@@ -25,13 +33,6 @@ La version 5 affiche aussi un modèle YOLOv11 et des résultats de modèle publi
 - Licence annoncée : CC BY 4.0.
 - Les images proviennent d'une caméra fixe dans le Limfjord au Danemark : c'est une source utile pour préentraîner/adapter un détecteur d'animaux marins, mais son domaine visuel est différent des récifs tropicaux comoriens.
 - Pour un détecteur de poissons uniquement, le notebook 03 filtre les classes `fish` et `small_fish` et réindexe automatiquement les labels ; il ne mélange donc pas crabes, crevettes, méduses et étoiles de mer dans la cible poisson.
-
-**Fish Detection — UNDP Annotate**
-- Source : https://universe.roboflow.com/undp-annotate/fish-detection-vppw6
-- Version configurée : 4 ; format YOLOv8 disponible.
-- 7 092 images dans la version affichée, réparties en 6 084 train, 498 validation et 510 test.
-- Licence annoncée : CC BY 4.0.
-- À examiner avant fusion : vérifier les noms de classes, les doublons avec les autres jeux et la provenance des séquences.
 
 **Fish Detection — UNDP Annotate**
 - Source : https://universe.roboflow.com/undp-annotate/fish-detection-vppw6
