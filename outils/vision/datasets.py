@@ -423,6 +423,192 @@ def filter_yolo_dataset_classes(
 
 
 
+
+def prepare_ozfish_classification(
+    image_dir: str | Path,
+    metadata_csv: str | Path,
+    output_dir: str | Path,
+    label_level: str = "family",
+    min_groups_per_class: int = 3,
+    val_size: float = 0.15,
+    test_size: float = 0.15,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Prépare OzFish en ImageFolder avec séparation stricte par vidéo source."""
+    if label_level not in {"family", "genus", "species"}:
+        raise ValueError("label_level doit être family, genus ou species.")
+    if min_groups_per_class < 3:
+        raise ValueError("min_groups_per_class doit être >= 3.")
+    if val_size <= 0 or test_size <= 0 or val_size + test_size >= 1:
+        raise ValueError("val_size et test_size doivent être > 0 et leur somme < 1.")
+
+    image_root = Path(image_dir).resolve()
+    metadata_path = Path(metadata_csv).resolve()
+    output = Path(output_dir).resolve()
+    if not image_root.is_dir():
+        raise FileNotFoundError(f"Dossier d'images OzFish introuvable : {image_root}")
+    if not metadata_path.is_file():
+        raise FileNotFoundError(f"Métadonnées OzFish introuvables : {metadata_path}")
+    if output == image_root or image_root in output.parents:
+        raise ValueError("Le dossier de sortie ne doit pas être dans les images source.")
+    if output.exists() and any(output.iterdir()):
+        raise FileExistsError(
+            f"Le dossier de sortie n'est pas vide : {output}. "
+            "Supprimez-le explicitement avant de reconstruire les splits."
+        )
+
+    records = []
+    missing_images = 0
+    with metadata_path.open("r", encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        required = {"file_name", label_level}
+        if not required.issubset(set(reader.fieldnames or [])):
+            raise ValueError(
+                f"CSV OzFish : colonnes requises {sorted(required)}, "
+                f"colonnes présentes {reader.fieldnames}."
+            )
+        for row in reader:
+            filename = Path(str(row.get("file_name", "")).strip()).name
+            label = str(row.get(label_level, "")).strip()
+            if not filename or not label or label.lower() in {"nan", "none", "unknown"}:
+                continue
+            image_path = image_root / filename
+            if not image_path.is_file():
+                missing_images += 1
+                continue
+            match = re.match(r"^(.*?\.avi)\.", filename, flags=re.IGNORECASE)
+            group = match.group(1).lower() if match else Path(filename).stem.split(".")[0].lower()
+            safe_label = re.sub(r'[<>:"/\\|?*]+', "_", label).strip(" .")
+            if safe_label:
+                records.append({
+                    "filename": filename, "label": safe_label,
+                    "group": group, "source": image_path,
+                })
+
+    if not records:
+        raise ValueError("Aucune image OzFish trouvée à partir du CSV et du dossier indiqué.")
+
+    unique = {(record["filename"], record["label"]): record for record in records}
+    records = list(unique.values())
+    group_counts: dict[str, set[str]] = {}
+    for record in records:
+        group_counts.setdefault(record["label"], set()).add(record["group"])
+    eligible = {
+        label for label, groups in group_counts.items()
+        if len(groups) >= min_groups_per_class
+    }
+    dropped = {
+        label: len(groups) for label, groups in group_counts.items()
+        if label not in eligible
+    }
+    records = [record for record in records if record["label"] in eligible]
+    classes = sorted(eligible)
+    if len(classes) < 2:
+        raise ValueError(
+            "Moins de deux classes ont assez de vidéos indépendantes. "
+            f"Groupes par classe : { {k: len(v) for k, v in group_counts.items()} }"
+        )
+
+    groups = [record["group"] for record in records]
+    labels = [record["label"] for record in records]
+    indices = list(range(len(records)))
+    best = None
+    best_score = float("inf")
+    holdout_ratio = val_size + test_size
+    test_relative = test_size / holdout_ratio
+
+    for attempt in range(256):
+        splitter = GroupShuffleSplit(
+            n_splits=1, test_size=holdout_ratio, random_state=seed + attempt
+        )
+        train_idx, holdout_idx = next(splitter.split(indices, labels, groups))
+        holdout_groups = [groups[index] for index in holdout_idx]
+        second = GroupShuffleSplit(
+            n_splits=1, test_size=test_relative, random_state=seed + 1000 + attempt
+        )
+        val_rel, test_rel = next(
+            second.split(
+                holdout_idx,
+                [labels[index] for index in holdout_idx],
+                holdout_groups,
+            )
+        )
+        split_indices = {
+            "train": train_idx,
+            "val": [holdout_idx[index] for index in val_rel],
+            "test": [holdout_idx[index] for index in test_rel],
+        }
+        class_counts = {
+            split: {
+                label: sum(labels[index] == label for index in subset)
+                for label in classes
+            }
+            for split, subset in split_indices.items()
+        }
+        if any(
+            count == 0
+            for split_counts in class_counts.values()
+            for count in split_counts.values()
+        ):
+            continue
+        score = 0.0
+        for label in classes:
+            total = sum(labels[index] == label for index in indices)
+            for split, ratio in (
+                ("train", 1.0 - holdout_ratio),
+                ("val", val_size),
+                ("test", test_size),
+            ):
+                score += abs(class_counts[split][label] / total - ratio)
+        if score < best_score:
+            best_score, best = score, split_indices
+        if score < 0.05:
+            break
+
+    if best is None:
+        raise ValueError(
+            "Impossible de créer des splits groupés où chaque classe apparaît "
+            "dans train/val/test. Augmentez les données ou regroupez les classes rares."
+        )
+
+    output.mkdir(parents=True, exist_ok=True)
+    counts = {split: 0 for split in ("train", "val", "test")}
+    split_groups = {}
+    for split, subset in best.items():
+        split_groups[split] = sorted({groups[index] for index in subset})
+        for index in subset:
+            record = records[index]
+            destination = output / split / record["label"] / record["filename"]
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(record["source"], destination)
+            counts[split] += 1
+
+    summary = {
+        "label_level": label_level,
+        "classes": classes,
+        "counts": counts,
+        "class_counts": {
+            split: {
+                label: sum(
+                    1 for item in (output / split / label).glob("*")
+                    if item.is_file()
+                )
+                for label in classes
+            }
+            for split in ("train", "val", "test")
+        },
+        "video_groups": split_groups,
+        "dropped_classes": dropped,
+        "missing_images_in_source": missing_images,
+        "split_seed": seed,
+    }
+    (output / "ozfish_split_summary.json").write_text(
+        json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    print(json.dumps(summary, indent=2, ensure_ascii=False))
+    return summary
+
+
 def audit_yolo_dataset(data_yaml: str | Path, output_json: str | Path | None = None) -> dict[str, Any]:
     """Audite les images et labels YOLO : fichiers manquants, classes et boîtes invalides."""
     info = validate_yolo_dataset(data_yaml)
