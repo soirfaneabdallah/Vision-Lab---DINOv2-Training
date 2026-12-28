@@ -320,7 +320,6 @@ def filter_yolo_dataset_classes(
     output = Path(output_dir).resolve()
     if output == root:
         raise ValueError("Le dossier de sortie doit être distinct du dataset source.")
-    output.mkdir(parents=True, exist_ok=True)
     summary = {}
 
     for split in ("train", "val", "test"):
@@ -335,7 +334,7 @@ def filter_yolo_dataset_classes(
                 image_dir = (root / image_dir).resolve()
             if not image_dir.is_dir():
                 raise ValueError(f"Le split '{split}' doit être un dossier : {image_dir}")
-            if output == image_dir or image_dir in output.parents:
+            if output == image_dir or image_dir in output.parents or output in image_dir.parents:
                 raise ValueError(
                     "Le dossier filtré ne doit pas être créé à l'intérieur "
                     f"du dossier d'images source : {image_dir}"
