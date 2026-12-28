@@ -158,6 +158,7 @@ def main():
     parser.add_argument("--batch", type=int, default=32)
     parser.add_argument("--imgsz", type=int, default=224)
     parser.add_argument("--lr", type=float, default=2e-4)
+    parser.add_argument("--freeze-epochs", type=int, default=3, help="Époques initiales avec backbone gelé.")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", default="runs/classification/model")
@@ -181,6 +182,15 @@ def main():
         args.model, pretrained=True, num_classes=len(classes)
     ).to(device)
 
+    # Phase 1 : entraîner uniquement la tête, puis dégeler le backbone.
+    # Cette stratégie réduit le risque de détruire les représentations préentraînées
+    # lorsque le dataset local (notamment les poissons) est de petite taille.
+    for parameter in model.parameters():
+        parameter.requires_grad = False
+    classifier_head = model.get_classifier()
+    for parameter in classifier_head.parameters():
+        parameter.requires_grad = True
+
     # Pondération inverse de fréquence pour limiter le biais vers les classes majoritaires.
     counts = np.bincount(train_targets, minlength=len(classes)).astype(np.float32)
     if np.any(counts == 0):
@@ -203,6 +213,10 @@ def main():
     history = []
 
     for epoch in range(1, args.epochs + 1):
+        if epoch == args.freeze_epochs + 1:
+            for parameter in model.parameters():
+                parameter.requires_grad = True
+            print("Backbone dégelé : fine-tuning complet activé.")
         train_loss, train_acc = run_epoch(
             model, train_loader, criterion, optimizer, scaler, device, True
         )
