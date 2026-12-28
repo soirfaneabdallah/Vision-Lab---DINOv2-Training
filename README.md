@@ -1,172 +1,242 @@
-<p align="center">
-  <img src="img/icon.png" alt="DINOv2 Training" width="200"/>
-</p>
+# Vision Lab — DINOv2, JEPA, détection et classification
 
-<h1 align="center">🧪 Entraînement du classifieur DINOv2 – Notebook</h1>
+Ce dépôt conserve les travaux existants autour de DINOv2, I-JEPA et de la classification. Il ajoute des pipelines reproductibles pour adapter des modèles préentraînés à deux domaines : **déchets** et **poissons**.
 
-<p align="center">
-  <strong>Notebook Jupyter pour l'extraction de caractéristiques DINOv2 et l'entraînement d'un classifieur sur des déchets marins</strong>
-</p>
+## Organisation
 
-<p align="center">
-  <a href="#"><img src="https://img.shields.io/badge/version-1.0.0-blue.svg" alt="Version"></a>
-  <a href="#"><img src="https://img.shields.io/badge/python-3.9%2B-yellow" alt="Python"></a>
-  <a href="#"><img src="https://img.shields.io/badge/framework-TensorFlow%20%2B%20PyTorch-orange" alt="Frameworks"></a>
-  <a href="#"><img src="https://img.shields.io/badge/license-MIT-green" alt="License"></a>
-</p>
-
-<p align="center">
-  <a href="https://www.linkedin.com/in/soirfane-abdallah-houmadi-7576a32a6/">
-    <img src="https://img.shields.io/badge/LinkedIn-Soirfane%20Abdallah%20Houmadi-0A66C2?logo=linkedin&logoColor=white" alt="LinkedIn">
-  </a>
-  <a href="mailto:soirfaneabdallahhoumadi863@gmail.com">
-    <img src="https://img.shields.io/badge/Email-Contact-D14836?logo=gmail&logoColor=white" alt="Email">
-  </a>
-</p>
-
----
-
-## 📋 Table des matières
-
-- [À propos](#-à-propos)
-- [Jeu de données](#-jeu-de-données)
-- [Visualisation des données et courbes d'apprentissage](#-visualisation-des-données-et-courbes-dapprentissage)
-- [Fonctionnalités](#-fonctionnalités)
-- [Prérequis](#-prérequis)
-- [Installation et exécution](#-installation-et-exécution)
-- [Utilisation du notebook](#-utilisation-du-notebook)
-- [Licence](#-licence)
-- [Contact](#-contact)
-
----
-
-## 📖 À propos
-
-Ce notebook Jupyter implémente un pipeline complet de classification d'images de déchets marins (ou de poissons) en utilisant **DINOv2** comme extracteur de caractéristiques. Il repose sur l'utilisation conjointe de **PyTorch** (pour le chargement du modèle DINOv2) et de **TensorFlow/Keras** (pour l'entraînement du classifieur).
-
-Le workflow est le suivant :
-
-1. **Chargement du jeu de données** (via une fonction utilitaire `Load_data.load_object`).
-2. **Extraction des embeddings** DINOv2 (taille 384) sur les images d'entraînement et de test.
-3. **Construction d'un classifieur** à couches denses avec régularisation, batch normalisation et dropout.
-4. **Entraînement supervisé** avec prise en compte du déséquilibre des classes (poids de classe).
-5. **Évaluation** avec matrice de confusion, rapport de classification et F1-score.
-6. **Sauvegarde du meilleur modèle** (via `ModelCheckpoint`) et arrêt précoce (`EarlyStopping`).
-
----
-
-## 📊 Jeu de données
-
-Ce projet s'appuie sur un jeu de données personnalisé d'images de **déchets marins** et de **poissons de récif**, soigneusement annoté pour l'entraînement du classifieur.
-
-> 📌 **Ce jeu de données est désormais disponible sur demande.**
-> Pour y accéder, veuillez nous contacter à l'adresse email fournie dans la section [Contact](#-contact). Nous vous fournirons :
-> - Un lien de téléchargement sécurisé (archive ZIP)
-> - La description détaillée des classes (28 espèces de poissons et 5 types de déchets)
-> - Les conditions d'utilisation et de citation
-
-**Pourquoi une demande ?**
-Ce jeu de données est le fruit d'un travail de collecte et d'annotation rigoureux. Nous souhaitons suivre ses usages et constituer une communauté scientifique autour de la biodiversité marine.
-
----
-
-## 📸 Visualisation des données et courbes d'apprentissage
-
-| Exemples d'images du jeu de données | Courbes d'apprentissage (Loss & Accuracy) |
-|:---:|:---:|
-| ![Échantillons du dataset](img/output.png) | ![Courbes d'apprentissage](img/output1.png) |
-
-> **Remarque** :
-> - La **grille d'images** vous permet de visualiser la diversité et la qualité des données d'entraînement (déchets marins ou poissons).
-> - Les **courbes d'apprentissage** sont automatiquement générées par la fonction `plot_result` du notebook. Elles tracent l'évolution de la loss et de l'accuracy en entraînement et en validation, et sont sauvegardées dans le dossier `training_results/`.
-
----
-
-## ✨ Fonctionnalités
-
-| Étape | Description |
-| :--- | :--- |
-| **Extraction d'embeddings** | Utilisation de `facebook/dinov2-small` avec le token [CLS] pour obtenir un vecteur de 384 dimensions. |
-| **Classifieur personnalisé** | Architecture dense avec `[128]` neurones (configurable), régularisation L2, BN, Dropout. |
-| **Gestion des classes déséquilibrées** | Calcul automatique des poids de classe via `sklearn.utils.class_weight`. |
-| **Callbacks avancés** | `ModelCheckpoint` (sauvegarde du meilleur modèle), `EarlyStopping` (patience 30), `ReduceLROnPlateau` (réduction du LR). |
-| **Évaluation complète** | Matrice de confusion normalisée, rapport de classification, F1 macro et pondéré. |
-| **Tracé des courbes d'apprentissage** | Graphiques des métriques d'entraînement/validation sur toutes les époques. |
-
----
-
-## 📋 Prérequis
-
-Avant d'exécuter le notebook, assurez-vous d'avoir installé les dépendances suivantes :
-
-- Python 3.9 ou supérieur
-- TensorFlow (>= 2.8)
-- PyTorch (>= 1.10)
-- Transformers (>= 4.20)
-- scikit-learn
-- pandas, numpy, matplotlib, seaborn
-- tqdm
-- jupyter / jupyterlab
-
-> **Note** : Le notebook importe un module personnalisé `outils` qui contient la fonction `Load_data.load_object`. Ce module est **fourni avec le dépôt** dans le fichier `data_loader.py`. Si vous souhaitez utiliser votre propre structure de données, vous pouvez adapter ce module en conséquence.
----
-
-## 🚀 Installation et exécution
-
-### 1. Cloner le dépôt (ou récupérer le notebook)
-
-```bash
-git clone https://github.com/soirfaneabdallah/Vision-Lab---DINOv2-Training.git
-cd vision-lab-dinov2-training
+```text
+.
+├── DINOv2_Training.ipynb                 # Notebook historique conservé
+├── efficientnet-waste.ipynb              # Notebook historique conservé
+├── notebooks/
+│   ├── 01_dataset_management.ipynb
+│   ├── 02_yolo_waste_detection.ipynb
+│   ├── 03_yolo_fish_detection.ipynb
+│   ├── 04_waste_classification.ipynb
+│   └── 05_fish_classification.ipynb
+├── outils/
+│   ├── data_loader.py                    # Outils historiques conservés
+│   ├── evaluation.py
+│   ├── ijepa.py
+│   └── vision/
+│       ├── datasets.py                   # Téléchargement, validation, splits
+│       ├── train_yolo.py                 # Fine-tuning détection
+│       ├── train_classifier.py           # Fine-tuning ConvNeXt/timm
+│       ├── train_yolo_classifier.py      # Fine-tuning YOLO classification
+│       ├── evaluate_yolo.py              # Évaluation sur val/test
+│       ├── predict_yolo.py               # Inférence détection
+│       └── predict_classifier.py         # Inférence classification
+├── configs/
+│   └── datasets.example.yaml
+├── docs/
+│   └── DATASETS.md
+├── scripts/
+│   └── run_vision_pipeline.ps1
+├── tests/
+│   └── test_vision_datasets.py
+├── .github/workflows/
+│   └── vision-ci.yml
+└── requirements-vision.txt
 ```
 
-### 2. Créer un environnement virtuel
+## Deux tâches distinctes
 
-```bash
-python -m venv venv
-venv\Scripts\activate      # Windows
-source venv/bin/activate   # macOS / Linux
+### 1. Détection d'objets — déchets et poissons
+
+Le pipeline utilise des poids YOLO préentraînés (par défaut `yolo11s.pt`) et les adapte à des annotations de boîtes englobantes. Les exports YOLO doivent fournir un `data.yaml`, les images et les fichiers labels.
+
+- Déchets : détecter les catégories génériques disponibles dans le dataset public : Paper, Plastic, Glass, Metal, Cardboard, Battery, Organic, Other et Textile. La classe Metal n'est pas équivalente à Canette.
+- Poissons : détecter les individus, éventuellement avec une classe par espèce si le volume et la qualité des annotations le permettent. Sinon, commencer par une classe générique `fish`, puis affiner.
+- Configuration initiale : 960 px, batch automatique, AMP, AdamW, arrêt anticipé.
+- Le modèle est préentraîné ; il ne s'agit pas d'un entraînement depuis zéro.
+
+**Matériel :** YOLO11s à 960 px est un point de départ raisonnable pour une RTX 5080 16 Go. La taille de batch automatique doit être mesurée sur la machine. Tester ensuite YOLO11m si la mémoire le permet, et 1024/1280 px si les objets sont petits. Une résolution supérieure n'améliore pas automatiquement les résultats.
+
+### 2. Classification d'images — déchets et poissons
+
+Pour les déchets, le pipeline utilise un backbone préentraîné via timm (par défaut ConvNeXt-Tiny). Pour les poissons, un second pipeline fine-tune directement `yolo11s-cls.pt`, la variante classification de YOLO. Ainsi, les poissons disposent d'une chaîne cohérente YOLO détection + YOLO classification sur les crops. Pour le préentraînement de classification, privilégier OzFish (environ 80 000 crops, 70 familles, 507 espèces) et séparer les données par vidéo source ; le petit dataset Roboflow de 680 images reste un fallback.
+
+Structure attendue :
+```text
+dataset/
+├── train/
+│   ├── classe_1/
+│   └── classe_2/
+├── val/
+│   ├── classe_1/
+│   └── classe_2/
+└── test/
+    ├── classe_1/
+    └── classe_2/
 ```
 
-### 3. Installer les dépendances
+La classification attribue une étiquette à une image entière ou à un crop. Pour plusieurs objets dans une scène, utiliser la détection, puis éventuellement classifier les crops.
 
-```bash
-pip install -r requirements.txt
+## Installation Windows
+
+1. Installer Python 3.10, 3.11 ou 3.12 et créer un environnement virtuel.
+2. Installer une version PyTorch + torchvision compatible CUDA depuis [le sélecteur officiel PyTorch](https://pytorch.org/get-started/locally/). Ne pas installer une build CPU si l'objectif est d'entraîner sur GPU.
+3. Installer les dépendances du dépôt :
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements-vision.txt
+python -c "import torch; print(torch.__version__, torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CUDA indisponible')"
 ```
 
-### 4. Lancer Jupyter
+Si CUDA est indisponible, corriger l'installation PyTorch avant un entraînement long. Les versions exactes de PyTorch et CUDA dépendent du pilote installé.
 
-```bash
-jupyter lab
+## Orchestration Windows en une commande
+
+Le script PowerShell regroupe les étapes de contrôle, téléchargement, audit, extraction des crops et entraînement. Il vérifie CUDA avant de lancer les entraînements et refuse par défaut de basculer silencieusement sur CPU :
+
+```powershell
+# Autoriser le script pour cette session PowerShell uniquement si nécessaire
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+
+# Vérifier Python / PyTorch / GPU
+.\scripts\run_vision_pipeline.ps1 -Stage check
+
+# Après configuration de ROBOFLOW_API_KEY
+.\scripts\run_vision_pipeline.ps1 -Stage download
+
+# Auditer les annotations et filtrer les poissons
+.\scripts\run_vision_pipeline.ps1 -Stage audit
+
+# Préparer les crops de classification
+.\scripts\run_vision_pipeline.ps1 -Stage prepare
+
+# Entraîner les détecteurs et les classifieurs
+.\scripts\run_vision_pipeline.ps1 -Stage train-detection
+.\scripts\run_vision_pipeline.ps1 -Stage train-classification
+
+# Chaîne complète (téléchargement + audit + préparation + entraînements)
+.\scripts\run_vision_pipeline.ps1 -Stage all
 ```
 
-Ouvrez ensuite le notebook principal et exécutez les cellules dans l'ordre.
+Le mode `all` lance des entraînements longs et télécharge plusieurs datasets. Il n'est pas nécessaire de l'utiliser avant d'avoir inspecté les rapports d'audit et vérifié que la configuration CUDA est correcte. Les sorties de préparation existantes ne sont pas écrasées automatiquement ; pour reconstruire un dataset filtré ou des crops, supprimez d'abord le dossier de sortie correspondant.
 
----
+## Téléchargement et préparation des datasets
 
-## 🖱️ Utilisation du notebook
+1. Copier `configs/datasets.example.yaml` en `configs/datasets.yaml`.
+2. Ajouter les vrais identifiants Kaggle ou Roboflow et vérifier les conditions de licence et de redistribution.
+3. Pour Roboflow, définir la clé hors du dépôt :
 
-1. Placez votre jeu de données au format attendu par `Load_data.load_object` (voir la section [Jeu de données](#-jeu-de-données)), ou adaptez le chargement à votre propre structure.
-2. Exécutez les cellules d'extraction d'embeddings DINOv2 — ce calcul peut être accéléré par GPU (CUDA) s'il est disponible.
-3. Ajustez si besoin l'architecture du classifieur (nombre de couches, neurones, dropout) dans la cellule de configuration.
-4. Lancez l'entraînement : les callbacks (`ModelCheckpoint`, `EarlyStopping`, `ReduceLROnPlateau`) gèrent automatiquement la sauvegarde du meilleur modèle et l'arrêt anticipé.
-5. Consultez les résultats dans `training_results/` : courbes d'apprentissage, matrice de confusion, rapport de classification.
+```powershell
+$env:ROBOFLOW_API_KEY = "VOTRE_CLE"
+```
 
----
+4. Télécharger un dataset :
 
-## 📄 Licence
+```powershell
+python -m outils.vision.datasets download --dataset waste_detection
+python -m outils.vision.datasets download --dataset fish_detection
+python -m outils.vision.datasets download --dataset fish_detection_undp
+python -m outils.vision.datasets download --dataset fish_species_detection
+# ou lancer les 4 téléchargements configurés en une commande
+python -m outils.vision.datasets download-all --continue-on-error
+```
 
-Ce projet est distribué sous licence **MIT**. Voir le fichier `LICENSE` pour plus de détails.
+Les sources Roboflow publiques sont préconfigurées dans `configs/datasets.example.yaml`. Définissez `ROBOFLOW_API_KEY` avant le téléchargement. Les sources Kaggle restent prises en charge par l'outil si vous ajoutez vos propres entrées dans le YAML. Vérifiez toujours les licences et les conventions d'annotation avant de fusionner les datasets.
 
----
+### Vérifier les annotations de détection
 
-## 📬 Contact
+```powershell
+python -m outils.vision.datasets validate-yolo --data data/detection/waste/data.yaml
+python -m outils.vision.datasets validate-yolo --data data/detection/fish_brackish/data.yaml
+python -m outils.vision.datasets audit-yolo --data data/detection/waste/data.yaml --output runs/datasets/waste_audit.json
+python -m outils.vision.datasets audit-yolo --data data/detection/fish_brackish/data.yaml --output runs/datasets/fish_audit.json
+python -m outils.vision.datasets preview-yolo --data data/detection/waste/data.yaml --split train --samples 12
+python -m outils.vision.datasets filter-yolo-classes --data data/detection/fish_brackish/data.yaml --output data/detection/fish_brackish_fish_only --classes fish small_fish
+```
 
-**Soirfane Abdallah Houmadi**
+### Créer les splits de classification
 
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-Profil-0A66C2?logo=linkedin&logoColor=white)](https://www.linkedin.com/in/soirfane-abdallah-houmadi-7576a32a6/)
-[![Email](https://img.shields.io/badge/Email-soirfaneabdallahhoumadi863%40gmail.com-D14836?logo=gmail&logoColor=white)](mailto:soirfaneabdallahhoumadi863@gmail.com)
+Le dossier source doit contenir un sous-dossier par classe. Les images originales sont copiées, jamais déplacées :
 
-Pour toute demande d'accès au jeu de données, question sur le pipeline d'entraînement, ou opportunité de collaboration, n'hésitez pas à me contacter.
+```powershell
+python -m outils.vision.datasets split-classification --source data/classification/waste_raw --output data/classification/waste
+python -m outils.vision.datasets split-classification --source data/classification/fish_raw --output data/classification/fish
+```
 
-<p align="center">Fait avec 🐠 et Python</p>
+**Précaution scientifique :** un split aléatoire par image peut provoquer une fuite de données si plusieurs images viennent de la même vidéo, plongée, caméra ou session. Dans ce cas, séparer les groupes par vidéo/site/session avant l'entraînement et contrôler les doublons/quasi-doublons.
+
+## Évaluer et utiliser un détecteur YOLO
+
+```powershell
+python -m outils.vision.evaluate_yolo --weights runs/detect/waste_yolo11s/weights/best.pt --data data/detection/waste/data.yaml --split test
+python -m outils.vision.predict_yolo --weights runs/detect/waste_yolo11s/weights/best.pt --source chemin/vers/image_ou_dossier --conf 0.25
+```
+
+L'évaluation indépendante produit les métriques précision, rappel, mAP50 et mAP50-95. L'inférence enregistre les images annotées dans `runs/predict/`.
+
+## Entraînement YOLO
+
+```powershell
+python -m outils.vision.train_yolo --data data/detection/waste/data.yaml --weights yolo11s.pt --imgsz 960 --epochs 120 --batch -1 --name waste_yolo11s
+python -m outils.vision.train_yolo --data data/detection/fish_brackish_fish_only/data.yaml --weights yolo11s.pt --imgsz 1024 --epochs 150 --batch -1 --name fish_yolo11s
+```
+
+Le premier lancement télécharge les poids préentraînés Ultralytics si nécessaire. Les métriques et poids sont enregistrés dans `runs/detect/`.
+
+
+### Générer des datasets de classification depuis les annotations YOLO
+
+Les mêmes images annotées peuvent aussi servir à la classification : chaque bounding box est extraite en crop et rangée dans le dossier de sa classe. Les splits train/val/test du dataset de détection sont conservés.
+
+```powershell
+python -m outils.vision.datasets export-yolo-crops --data data/detection/waste/data.yaml --output data/classification/waste_crops
+python -m outils.vision.datasets export-yolo-crops --data data/detection/fish_brackish/data.yaml --output data/classification/fish_crops --classes fish small_fish
+```
+
+Consultez [docs/DATASETS.md](docs/DATASETS.md) pour les sources publiques recommandées, leurs classes, licences et limites de domaine. Le rapport `audit-yolo` vérifie les annotations, compte les objets par classe et signale les lignes ou boîtes invalides.
+
+
+### Deuxième étape : fine-tuning sur les annotations locales
+
+Le premier entraînement sur les données publiques fournit un modèle de départ. Dès que les images locales (Moroni, Comores, récifs locaux) sont annotées avec la même convention, relancez le script en donnant le checkpoint public comme `--weights` :
+
+```powershell
+python -m outils.vision.train_yolo --weights runs/detect/waste_yolo11s/weights/best.pt --data data/local/waste/data.yaml --imgsz 960 --epochs 80 --batch -1 --name waste_local_finetuned
+python -m outils.vision.train_yolo --weights runs/detect/fish_yolo11s/weights/best.pt --data data/local/fish/data.yaml --imgsz 1024 --epochs 100 --batch -1 --name fish_local_finetuned
+python -m outils.vision.train_yolo_classifier --weights runs/classify/fish_yolo11s_cls/weights/best.pt --data data/classification/fish_local_28species --imgsz 320 --epochs 80 --batch -1 --name fish_28species_local
+python -m outils.vision.train_classifier --weights runs/classification/waste_convnext_tiny/best.pt --data data/classification/waste_local_5classes --model convnext_tiny --epochs 40 --batch 32 --imgsz 224 --output runs/classification/waste_local_finetuned
+```
+
+Le YAML local doit décrire les classes locales et les splits train/val (test recommandé). Si le nombre ou le sens des classes change, vérifiez les noms et annotations avant de lancer le fine-tuning ; la tête de détection doit correspondre à la nouvelle taxonomie.
+
+Pour les classifieurs, fournissez directement vos propres dossiers `train/<classe>`, `val/<classe>`, `test/<classe>` à `--data`. Le classifieur ConvNeXt-Tiny (déchets) est initialisé avec des poids ImageNet, sa tête est apprise en premier, puis tout le réseau est dégelé ; le macro-F1 de validation sélectionne le meilleur checkpoint. L'option `--weights` permet ensuite de repartir du meilleur checkpoint public : si les cinq classes locales diffèrent des classes génériques, le backbone est transféré et la tête est réinitialisée proprement. Le classifieur YOLO (poissons) utilise les poids `yolo11s-cls.pt` préentraînés et valide le meilleur checkpoint sur le split test.
+
+## Entraînement classification
+
+```powershell
+python -m outils.vision.train_classifier --data data/classification/waste_crops --model convnext_tiny --epochs 40 --batch 32 --output runs/classification/waste
+python -m outils.vision.datasets prepare-ozfish --images data/ozfish/crops --metadata data/ozfish/metadata.csv --output data/classification/ozfish_families --label-level family --min-groups 3
+python -m outils.vision.train_yolo_classifier --data data/classification/ozfish_families --weights yolo11s-cls.pt --imgsz 320 --epochs 60 --batch -1 --name fish_yolo11s_cls
+```
+
+Pour ConvNeXt, les poids sont enregistrés dans `best.pt` avec `metrics.json`, et le backbone est d'abord gelé puis dégelé ; le macro-F1 de validation sélectionne le meilleur checkpoint. Pour YOLO classification, le meilleur checkpoint est enregistré dans `runs/classify/<nom>/weights/best.pt` et évalué sur le split test. Le préparateur OzFish conserve les vidéos sources dans un seul split pour limiter la fuite de données entre images extraites d'une même séquence.
+
+Pour prédire sur une image ou un dossier :
+
+```powershell
+python -m outils.vision.predict_classifier --weights runs/classification/waste/best.pt --source chemin/vers/images
+python -m outils.vision.predict_yolo --weights runs/classify/fish_yolo11s_cls/weights/best.pt --source chemin/vers/images --imgsz 320
+```
+
+## Protocole expérimental recommandé
+
+- Constituer un jeu de test indépendant, non utilisé pour choisir les hyperparamètres.
+- Vérifier les annotations et documenter les classes, la provenance, les licences et les règles d'annotation.
+- Comparer YOLO11n/s/m et plusieurs résolutions à protocole constant.
+- Rapporter précision, rappel, mAP50 et mAP50-95 pour la détection ; accuracy, macro-F1, matrice de confusion et scores par classe pour la classification.
+- Pour les poissons, commencer par détection générique si les annotations par espèce sont rares ; ne passer à la détection multi-espèces qu'avec suffisamment d'exemples par classe.
+- Sauvegarder la configuration, la version du dataset, les seeds et les versions des bibliothèques pour chaque expérience.
+
+## État et limites
+
+Les modèles et notebooks historiques ne sont pas supprimés. Les nouveaux notebooks sont des points d'entrée guidés ; les cellules d'entraînement restent volontairement désactivées tant que les chemins et annotations ne sont pas vérifiés. Le dépôt ne contient pas les datasets ni les clés API.
+
+Les tests statiques du code et la validation des notebooks doivent être effectués avant le premier entraînement réel. Les performances et la consommation VRAM doivent être mesurées sur la machine cible.

@@ -1,0 +1,22 @@
+# Datasets et secrets
+data/
+datasets/
+configs/datasets.yaml
+.env
+*.key
+
+# Environnements et caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.cache/
+
+# Entraînements et poids
+runs/
+weights/
+*.pt
+*.pth
+*.onnx
+*.engine

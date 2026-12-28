@@ -1,0 +1,39 @@
+# Sources publiques préconfigurées, export Roboflow YOLOv8.
+# Vérifier les conditions d'utilisation, la version et les classes avant publication.
+downloads:
+  # Dataset de déchets : glass, organic et textile sont présents.
+  # Metal reste une classe générique, pas une classe "canette".
+  waste_detection:
+    provider: roboflow
+    workspace: jerberts-workspace
+    project: waste-detection-vis
+    version: 4
+    format: yolov8
+    output_dir: data/detection/waste
+
+  fish_detection:
+    provider: roboflow
+    workspace: brad-dwyer
+    project: brackish-underwater
+    version: 2
+    format: yolov8
+    output_dir: data/detection/fish_brackish
+
+  fish_detection_undp:
+    provider: roboflow
+    workspace: undp-annotate
+    project: fish-detection-vppw6
+    version: 4
+    format: yolov8
+    output_dir: data/detection/fish_undp
+
+  fish_species_detection:
+    provider: roboflow
+    workspace: farhan-rizky-rhomadon
+    project: fish-avasb
+    version: 1
+    format: yolov8
+    output_dir: data/detection/fish_species
+
+  # Les datasets de détection peuvent aussi alimenter la classification
+  # en extrayant les objets annotés (crops) avec l'outil export-yolo-crops.
