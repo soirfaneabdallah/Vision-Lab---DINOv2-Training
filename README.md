@@ -105,7 +105,7 @@ Le script PowerShell regroupe les étapes de contrôle, téléchargement, audit,
 .\scripts\run_vision_pipeline.ps1 -Stage all
 ```
 
-Le mode `all` lance des entraînements longs et télécharge plusieurs datasets. Il n'est pas nécessaire de l'utiliser avant d'avoir inspecté les rapports d'audit et vérifié que la configuration CUDA est correcte.
+Le mode `all` lance des entraînements longs et télécharge plusieurs datasets. Il n'est pas nécessaire de l'utiliser avant d'avoir inspecté les rapports d'audit et vérifié que la configuration CUDA est correcte. Les sorties de préparation existantes ne sont pas écrasées automatiquement ; pour reconstruire un dataset filtré ou des crops, supprimez d'abord le dossier de sortie correspondant.
 
 ## Téléchargement et préparation des datasets
 
