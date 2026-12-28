@@ -80,6 +80,33 @@ python -c "import torch; print(torch.__version__, torch.cuda.is_available()); pr
 
 Si CUDA est indisponible, corriger l'installation PyTorch avant un entraînement long. Les versions exactes de PyTorch et CUDA dépendent du pilote installé.
 
+## Orchestration Windows en une commande
+
+Le script PowerShell regroupe les étapes de contrôle, téléchargement, audit, extraction des crops et entraînement. Il vérifie CUDA avant de lancer les entraînements et refuse par défaut de basculer silencieusement sur CPU :
+
+```powershell
+# Vérifier Python / PyTorch / GPU
+.\scripts\run_vision_pipeline.ps1 -Stage check
+
+# Après configuration de ROBOFLOW_API_KEY
+.\scripts\run_vision_pipeline.ps1 -Stage download
+
+# Auditer les annotations et filtrer les poissons
+.\scripts\run_vision_pipeline.ps1 -Stage audit
+
+# Préparer les crops de classification
+.\scripts\run_vision_pipeline.ps1 -Stage prepare
+
+# Entraîner les détecteurs et les classifieurs
+.\scripts\run_vision_pipeline.ps1 -Stage train-detection
+.\scripts\run_vision_pipeline.ps1 -Stage train-classification
+
+# Chaîne complète (téléchargement + audit + préparation + entraînements)
+.\scripts\run_vision_pipeline.ps1 -Stage all
+```
+
+Le mode `all` lance des entraînements longs et télécharge plusieurs datasets. Il n'est pas nécessaire de l'utiliser avant d'avoir inspecté les rapports d'audit et vérifié que la configuration CUDA est correcte.
+
 ## Téléchargement et préparation des datasets
 
 1. Copier `configs/datasets.example.yaml` en `configs/datasets.yaml`.
