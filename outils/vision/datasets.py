@@ -335,6 +335,11 @@ def filter_yolo_dataset_classes(
                 image_dir = (root / image_dir).resolve()
             if not image_dir.is_dir():
                 raise ValueError(f"Le split '{split}' doit être un dossier : {image_dir}")
+            if output == image_dir or image_dir in output.parents:
+                raise ValueError(
+                    "Le dossier filtré ne doit pas être créé à l'intérieur "
+                    f"du dossier d'images source : {image_dir}"
+                )
             parts = list(image_dir.parts)
             if "images" in parts:
                 parts[parts.index("images")] = "labels"
