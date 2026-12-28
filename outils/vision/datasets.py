@@ -7,6 +7,7 @@ import json
 import math
 import os
 import re
+import random
 import shutil
 from pathlib import Path
 
@@ -426,6 +427,98 @@ def filter_yolo_dataset_classes(
 
 
 
+
+def visualize_yolo_samples(
+    data_yaml: str | Path,
+    split: str = "train",
+    num_images: int = 12,
+    seed: int = 42,
+):
+    """Affiche une grille d'images annotées pour inspection visuelle des boîtes."""
+    if split not in {"train", "val", "test"}:
+        raise ValueError("split doit être train, val ou test.")
+    if num_images < 1:
+        raise ValueError("num_images doit être >= 1.")
+    info = validate_yolo_dataset(data_yaml)
+    yaml_path = Path(info["yaml"])
+    with yaml_path.open("r", encoding="utf-8") as stream:
+        cfg = yaml.safe_load(stream) or {}
+    if not cfg.get(split):
+        raise ValueError(f"Le dataset ne définit pas de split '{split}'.")
+    root = Path(cfg.get("path", yaml_path.parent))
+    if not root.is_absolute():
+        root = (yaml_path.parent / root).resolve()
+    split_value = cfg[split]
+    image_dirs = split_value if isinstance(split_value, list) else [split_value]
+    candidates = []
+    for value in image_dirs:
+        image_dir = Path(value)
+        if not image_dir.is_absolute():
+            image_dir = (root / image_dir).resolve()
+        if not image_dir.is_dir():
+            raise ValueError(f"Le split '{split}' doit être un dossier : {image_dir}")
+        parts = list(image_dir.parts)
+        if "images" in parts:
+            parts[parts.index("images")] = "labels"
+            label_dir = Path(*parts)
+        else:
+            label_dir = image_dir.parent / "labels"
+        for image_path in image_dir.rglob("*"):
+            if image_path.is_file() and image_path.suffix.lower() in IMAGE_EXTENSIONS:
+                label_path = label_dir / image_path.relative_to(image_dir).with_suffix(".txt")
+                if label_path.is_file() and label_path.stat().st_size > 0:
+                    candidates.append((image_path, label_path))
+    if not candidates:
+        raise ValueError(f"Aucune image annotée trouvée dans le split '{split}'.")
+    random.Random(seed).shuffle(candidates)
+    selected = candidates[:num_images]
+
+    import matplotlib.pyplot as plt
+    from matplotlib import colormaps
+    from PIL import ImageDraw
+
+    columns = min(3, len(selected))
+    rows = math.ceil(len(selected) / columns)
+    figure, axes = plt.subplots(rows, columns, figsize=(6 * columns, 4.5 * rows))
+    axes = [axes] if not hasattr(axes, "flat") else list(axes.flat)
+    palette = colormaps["tab10"]
+    names = info["names"]
+
+    for axis, (image_path, label_path) in zip(axes, selected):
+        with Image.open(image_path) as source:
+            image = source.convert("RGB")
+        draw = ImageDraw.Draw(image)
+        width, height = image.size
+        for row in label_path.read_text(encoding="utf-8").splitlines():
+            values = row.strip().split()
+            if len(values) != 5:
+                continue
+            try:
+                class_id = int(float(values[0]))
+                xc, yc, box_w, box_h = map(float, values[1:])
+            except ValueError:
+                continue
+            if class_id not in names:
+                continue
+            x1 = int((xc - box_w / 2) * width)
+            y1 = int((yc - box_h / 2) * height)
+            x2 = int((xc + box_w / 2) * width)
+            y2 = int((yc + box_h / 2) * height)
+            color = tuple(int(channel * 255) for channel in palette(class_id % 10)[:3])
+            draw.rectangle((x1, y1, x2, y2), outline=color, width=max(2, width // 500))
+            draw.text((max(0, x1), max(0, y1 - 12)), str(names[class_id]), fill=color)
+        axis.imshow(image)
+        axis.set_title(image_path.name, fontsize=8)
+        axis.axis("off")
+
+    for axis in axes[len(selected):]:
+        axis.axis("off")
+    figure.suptitle(f"Inspection visuelle YOLO — {split}", fontsize=14)
+    figure.tight_layout()
+    plt.show()
+    return figure
+
+
 def prepare_ozfish_classification(
     image_dir: str | Path,
     metadata_csv: str | Path,
@@ -776,6 +869,11 @@ def main() -> None:
     audit = sub.add_parser("audit-yolo")
     audit.add_argument("--data", required=True)
     audit.add_argument("--output", default="runs/datasets/audit.json")
+    preview = sub.add_parser("preview-yolo")
+    preview.add_argument("--data", required=True)
+    preview.add_argument("--split", choices=["train", "val", "test"], default="train")
+    preview.add_argument("--samples", type=int, default=12)
+    preview.add_argument("--seed", type=int, default=42)
     crops = sub.add_parser("export-yolo-crops")
     crops.add_argument("--data", required=True)
     crops.add_argument("--output", required=True)
@@ -824,6 +922,8 @@ def main() -> None:
             audit_yolo_dataset(args.data, args.output),
             indent=2, ensure_ascii=False
         ))
+    elif args.command == "preview-yolo":
+        visualize_yolo_samples(args.data, args.split, args.samples, args.seed)
     elif args.command == "export-yolo-crops":
         print(export_yolo_crops(args.data, args.output, args.min_box_size, args.classes))
     else:
