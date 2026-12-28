@@ -191,6 +191,7 @@ def export_yolo_crops(
     data_yaml: str | Path,
     output_dir: str | Path,
     min_box_size: int = 12,
+    include_classes: list[str] | None = None,
 ) -> dict[str, int]:
     """Extrait les boîtes YOLO en crops ImageFolder tout en conservant train/val/test."""
     info = validate_yolo_dataset(data_yaml)
@@ -255,6 +256,8 @@ def export_yolo_crops(
                             if class_id not in names:
                                 counts["invalid_boxes"] += 1
                                 continue
+                            if include_classes and names[class_id] not in include_classes:
+                                continue
                             xc, yc, bw, bh = map(float, values[1:])
                             x1 = max(0, int((xc - bw / 2) * width))
                             y1 = max(0, int((yc - bh / 2) * height))
@@ -305,6 +308,7 @@ def main() -> None:
     crops.add_argument("--data", required=True)
     crops.add_argument("--output", required=True)
     crops.add_argument("--min-box-size", type=int, default=12)
+    crops.add_argument("--classes", nargs="+", default=None, help="Noms des classes à extraire (facultatif).")
     args = parser.parse_args()
 
     if args.command == "download":
@@ -316,7 +320,7 @@ def main() -> None:
     elif args.command == "validate-yolo":
         print(validate_yolo_dataset(args.data))
     else:
-        print(export_yolo_crops(args.data, args.output, args.min_box_size))
+        print(export_yolo_crops(args.data, args.output, args.min_box_size, args.classes))
 
 
 if __name__ == "__main__":
