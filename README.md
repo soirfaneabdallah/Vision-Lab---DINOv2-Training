@@ -46,7 +46,7 @@ Le pipeline utilise des poids YOLO préentraînés (par défaut `yolo11s.pt`) et
 
 ### 2. Classification d'images — déchets et poissons
 
-Pour les déchets, le pipeline utilise un backbone préentraîné via timm (par défaut ConvNeXt-Tiny). Pour les poissons, un second pipeline fine-tune directement `yolo11s-cls.pt`, la variante classification de YOLO. Ainsi, les poissons disposent d'une chaîne cohérente YOLO détection + YOLO classification sur les crops.
+Pour les déchets, le pipeline utilise un backbone préentraîné via timm (par défaut ConvNeXt-Tiny). Pour les poissons, un second pipeline fine-tune directement `yolo11s-cls.pt`, la variante classification de YOLO. Ainsi, les poissons disposent d'une chaîne cohérente YOLO détection + YOLO classification sur les crops. Pour le préentraînement de classification, privilégier OzFish (environ 80 000 crops, 70 familles, 507 espèces) et séparer les données par vidéo source ; le petit dataset Roboflow de 680 images reste un fallback.
 
 Structure attendue :
 ```text
@@ -200,10 +200,11 @@ Pour les classifieurs, fournissez directement vos propres dossiers `train/<class
 
 ```powershell
 python -m outils.vision.train_classifier --data data/classification/waste_crops --model convnext_tiny --epochs 40 --batch 32 --output runs/classification/waste
-python -m outils.vision.train_yolo_classifier --data data/classification/fish_species_crops --weights yolo11s-cls.pt --imgsz 320 --epochs 60 --batch -1 --name fish_yolo11s_cls
+python -m outils.vision.datasets prepare-ozfish --images data/ozfish/crops --metadata data/ozfish/metadata.csv --output data/classification/ozfish_families --label-level family --min-groups 3
+python -m outils.vision.train_yolo_classifier --data data/classification/ozfish_families --weights yolo11s-cls.pt --imgsz 320 --epochs 60 --batch -1 --name fish_yolo11s_cls
 ```
 
-Pour ConvNeXt, les poids sont enregistrés dans `best.pt` avec `metrics.json`, et le backbone est d'abord gelé puis dégelé ; le macro-F1 de validation sélectionne le meilleur checkpoint. Pour YOLO classification, le meilleur checkpoint est enregistré dans `runs/classify/<nom>/weights/best.pt` et évalué sur le split test.
+Pour ConvNeXt, les poids sont enregistrés dans `best.pt` avec `metrics.json`, et le backbone est d'abord gelé puis dégelé ; le macro-F1 de validation sélectionne le meilleur checkpoint. Pour YOLO classification, le meilleur checkpoint est enregistré dans `runs/classify/<nom>/weights/best.pt` et évalué sur le split test. Le préparateur OzFish conserve les vidéos sources dans un seul split pour limiter la fuite de données entre images extraites d'une même séquence.
 
 Pour prédire sur une image ou un dossier :
 
