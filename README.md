@@ -152,7 +152,14 @@ python -m outils.vision.train_classifier --data data/classification/waste --mode
 python -m outils.vision.train_classifier --data data/classification/fish --model convnext_tiny --epochs 50 --batch 32 --output runs/classification/fish
 ```
 
-Les poids du meilleur modèle sont enregistrés dans `best.pt`, avec les classes et métriques dans `metrics.json`.
+Les poids du meilleur modèle sont enregistrés dans `best.pt`, avec les classes et métriques dans `metrics.json`. Le backbone est d'abord gelé quelques époques, puis entièrement dégelé ; le meilleur checkpoint est sélectionné sur le macro-F1 de validation.
+
+Pour prédire sur une image ou un dossier :
+
+```powershell
+python -m outils.vision.predict_classifier --weights runs/classification/waste/best.pt --source chemin/vers/images
+python -m outils.vision.predict_classifier --weights runs/classification/fish/best.pt --source chemin/vers/images --topk 5
+```
 
 ## Protocole expérimental recommandé
 
