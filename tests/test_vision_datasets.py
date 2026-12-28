@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,6 +13,7 @@ from outils.vision.datasets import (
     export_yolo_crops,
     filter_yolo_dataset_classes,
     prepare_classification_splits,
+    prepare_ozfish_classification,
     validate_yolo_dataset,
 )
 
@@ -147,6 +149,49 @@ class DatasetUtilityTests(unittest.TestCase):
             self.assertEqual(report["totals"]["invalid_boxes"], 2)
             self.assertEqual(report["totals"]["invalid_rows"], 2)
             self.assertTrue((root / "audit.json").is_file())
+
+
+    def test_ozfish_split_keeps_video_groups_disjoint(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            images = root / "ozfish_images"
+            images.mkdir()
+            metadata = root / "ozfish_metadata.csv"
+            with metadata.open("w", newline="", encoding="utf-8") as stream:
+                writer = csv.DictWriter(
+                    stream, fieldnames=["uid", "file_name", "family", "genus", "species"]
+                )
+                writer.writeheader()
+                uid = 0
+                for label in ("Acanthuridae", "Lutjanidae", "Scaridae"):
+                    for group_index in range(20):
+                        filename = f"{label}_{group_index:02d}.avi.100.png"
+                        Image.new("RGB", (32, 32), (group_index, 40, 90)).save(
+                            images / filename
+                        )
+                        writer.writerow({
+                            "uid": uid, "file_name": filename, "family": label,
+                            "genus": f"genus_{label}", "species": f"species_{label}",
+                        })
+                        uid += 1
+            output = root / "classification"
+            report = prepare_ozfish_classification(
+                images, metadata, output, label_level="family",
+                min_groups_per_class=3, seed=7,
+            )
+            self.assertEqual(set(report["classes"]), {
+                "Acanthuridae", "Lutjanidae", "Scaridae"
+            })
+            for first, second in (("train", "val"), ("train", "test"), ("val", "test")):
+                self.assertFalse(
+                    set(report["video_groups"][first])
+                    & set(report["video_groups"][second])
+                )
+            for split in ("train", "val", "test"):
+                self.assertTrue(all(
+                    report["class_counts"][split][label] > 0
+                    for label in report["classes"]
+                ))
 
 
 if __name__ == "__main__":
