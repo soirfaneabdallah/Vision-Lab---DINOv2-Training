@@ -62,7 +62,9 @@ function Audit-Datasets {
         } else { Write-Warning "Dataset non téléchargé : $($dataset.Yaml)" }
     }
     if (Test-Path "data/detection/fish_brackish/data.yaml") {
-        Invoke-Python -PythonArgs @('-m', 'outils.vision.datasets', 'filter-yolo-classes', '--data', 'data/detection/fish_brackish/data.yaml', '--output', 'data/detection/fish_brackish_fish_only', '--classes', 'fish', 'small_fish')
+        if (-not (Test-Path "data/detection/fish_brackish_fish_only/data.yaml")) {
+            Invoke-Python -PythonArgs @('-m', 'outils.vision.datasets', 'filter-yolo-classes', '--data', 'data/detection/fish_brackish/data.yaml', '--output', 'data/detection/fish_brackish_fish_only', '--classes', 'fish', 'small_fish')
+        } else { Write-Warning "Dataset poissons filtré déjà présent : supprimez le dossier pour le reconstruire." }
         Invoke-Python -PythonArgs @('-m', 'outils.vision.datasets', 'audit-yolo', '--data', 'data/detection/fish_brackish_fish_only/data.yaml', '--output', 'runs/datasets/fish_brackish_fish_only_audit.json')
     }
 }
