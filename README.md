@@ -171,13 +171,13 @@ python -m outils.vision.train_classifier --data data/classification/waste --mode
 python -m outils.vision.train_yolo_classifier --data data/classification/fish_species_crops --weights yolo11s-cls.pt --imgsz 320 --epochs 60 --batch -1 --name fish_yolo11s_cls
 ```
 
-Les poids du meilleur modèle sont enregistrés dans `best.pt`, avec les classes et métriques dans `metrics.json`. Le backbone est d'abord gelé quelques époques, puis entièrement dégelé ; le meilleur checkpoint est sélectionné sur le macro-F1 de validation.
+Pour ConvNeXt, les poids sont enregistrés dans `best.pt` avec `metrics.json`, et le backbone est d'abord gelé puis dégelé ; le macro-F1 de validation sélectionne le meilleur checkpoint. Pour YOLO classification, le meilleur checkpoint est enregistré dans `runs/classify/<nom>/weights/best.pt` et évalué sur le split test.
 
 Pour prédire sur une image ou un dossier :
 
 ```powershell
 python -m outils.vision.predict_classifier --weights runs/classification/waste/best.pt --source chemin/vers/images
-python -m outils.vision.predict_classifier --weights runs/classification/fish/best.pt --source chemin/vers/images --topk 5
+python -m outils.vision.predict_yolo --weights runs/classify/fish_yolo11s_cls/weights/best.pt --source chemin/vers/images --imgsz 320
 ```
 
 ## Protocole expérimental recommandé
