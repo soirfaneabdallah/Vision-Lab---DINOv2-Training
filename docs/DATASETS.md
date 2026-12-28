@@ -32,6 +32,13 @@ La version 5 affiche aussi un modèle YOLOv11 et des résultats de modèle publi
 - Licence annoncée : CC BY 4.0.
 - À examiner avant fusion : vérifier les noms de classes, les doublons avec les autres jeux et la provenance des séquences.
 
+**Fish Detection — UNDP Annotate**
+- Source : https://universe.roboflow.com/undp-annotate/fish-detection-vppw6
+- Version configurée : 4 ; format YOLOv8 disponible.
+- 7 092 images dans la version affichée, réparties en 6 084 train, 498 validation et 510 test.
+- Licence annoncée : CC BY 4.0.
+- À examiner avant fusion : vérifier les noms de classes, les doublons avec les autres jeux et la provenance des séquences.
+
 **Fish species — dataset Makeml republié sur Roboflow**
 - Source : https://universe.roboflow.com/farhan-rizky-rhomadon/fish-avasb
 - 680 images, 13 familles taxonomiques, annotations de boîtes.
