@@ -1,0 +1,110 @@
+[CmdletBinding()]
+param(
+    [ValidateSet("check", "download", "audit", "prepare", "train-detection", "train-classification", "all")]
+    [string]$Stage = "check",
+    [int]$Workers = 4,
+    [switch]$AllowCPU
+)
+$ErrorActionPreference = "Stop"
+$Root = Split-Path -Parent $PSScriptRoot
+Set-Location $Root
+
+function Invoke-Python {
+    param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Arguments)
+    Write-Host ([Environment]::NewLine + "> python $($Arguments -join ' ')") -ForegroundColor Cyan
+    & python @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "La commande Python a échoué (code $LASTEXITCODE)." }
+}
+function Test-PathOrThrow {
+    param([string]$Path, [string]$Description)
+    if (-not (Test-Path $Path)) { throw "$Description introuvable : $Path" }
+}
+function Get-VisionRuntime {
+    $runtime = & python -c "import json,sys,torch; print(json.dumps({'python':sys.version.split()[0],'torch':torch.__version__,'cuda':torch.cuda.is_available(),'gpu':torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,'vram_gib':round(torch.cuda.get_device_properties(0).total_memory/1024**3,2) if torch.cuda.is_available() else 0}))"
+    if ($LASTEXITCODE -ne 0) { throw "PyTorch indisponible. Installez une build compatible CUDA." }
+    return ($runtime | ConvertFrom-Json)
+}
+function Assert-GPU {
+    $runtime = Get-VisionRuntime
+    Write-Host "Python : $($runtime.python) | PyTorch : $($runtime.torch)"
+    if (-not $runtime.cuda) {
+        if (-not $AllowCPU) { throw "CUDA indisponible. Arrêt pour éviter un entraînement CPU involontaire. Corrigez PyTorch/CUDA ou relancez avec -AllowCPU." }
+        Write-Warning "Entraînement CPU explicitement autorisé ; il sera lent."
+    } else {
+        Write-Host "GPU : $($runtime.gpu) | VRAM : $($runtime.vram_gib) Gio" -ForegroundColor Green
+    }
+    return $runtime
+}
+function Ensure-Config {
+    if (-not (Test-Path "configs/datasets.yaml")) {
+        Copy-Item "configs/datasets.example.yaml" "configs/datasets.yaml"
+        Write-Host "Création de configs/datasets.yaml depuis le modèle."
+    }
+}
+function Download-Datasets {
+    Ensure-Config
+    if (-not $env:ROBOFLOW_API_KEY) {
+        throw "ROBOFLOW_API_KEY n'est pas défini. Définissez cette variable d'environnement dans PowerShell. Ne mettez jamais la clé dans Git."
+    }
+    Invoke-Python -m outils.vision.datasets download-all --config configs/datasets.yaml --continue-on-error
+}
+function Audit-Datasets {
+    $datasets = @(
+        @{Yaml="data/detection/waste/data.yaml"; Name="waste"},
+        @{Yaml="data/detection/fish_brackish/data.yaml"; Name="fish_brackish"},
+        @{Yaml="data/detection/fish_undp/data.yaml"; Name="fish_undp"},
+        @{Yaml="data/detection/fish_species/data.yaml"; Name="fish_species"}
+    )
+    foreach ($dataset in $datasets) {
+        if (Test-Path $dataset.Yaml) {
+            Invoke-Python -m outils.vision.datasets validate-yolo --data $dataset.Yaml
+            Invoke-Python -m outils.vision.datasets audit-yolo --data $dataset.Yaml --output "runs/datasets/$($dataset.Name)_audit.json"
+        } else { Write-Warning "Dataset non téléchargé : $($dataset.Yaml)" }
+    }
+    if (Test-Path "data/detection/fish_brackish/data.yaml") {
+        Invoke-Python -m outils.vision.datasets filter-yolo-classes --data data/detection/fish_brackish/data.yaml --output data/detection/fish_brackish_fish_only --classes fish small_fish
+        Invoke-Python -m outils.vision.datasets audit-yolo --data data/detection/fish_brackish_fish_only/data.yaml --output runs/datasets/fish_brackish_fish_only_audit.json
+    }
+}
+function Prepare-Crops {
+    Test-PathOrThrow "data/detection/waste/data.yaml" "Dataset déchets"
+    Test-PathOrThrow "data/detection/fish_species/data.yaml" "Dataset familles de poissons"
+    Invoke-Python -m outils.vision.datasets export-yolo-crops --data data/detection/waste/data.yaml --output data/classification/waste_crops
+    Invoke-Python -m outils.vision.datasets export-yolo-crops --data data/detection/fish_species/data.yaml --output data/classification/fish_species_crops
+}
+function Train-Detectors {
+    Assert-GPU | Out-Null
+    Test-PathOrThrow "data/detection/waste/data.yaml" "Dataset déchets"
+    Test-PathOrThrow "data/detection/fish_brackish_fish_only/data.yaml" "Dataset poissons filtré"
+    Invoke-Python -m outils.vision.train_yolo --data data/detection/waste/data.yaml --weights yolo11s.pt --imgsz 960 --epochs 120 --batch -1 --workers $Workers --name waste_yolo11s
+    Invoke-Python -m outils.vision.train_yolo --data data/detection/fish_brackish_fish_only/data.yaml --weights yolo11s.pt --imgsz 1024 --epochs 150 --batch -1 --workers $Workers --name fish_yolo11s
+}
+function Train-Classifiers {
+    Assert-GPU | Out-Null
+    Test-PathOrThrow "data/classification/waste_crops" "Crops de déchets"
+    Test-PathOrThrow "data/classification/fish_species_crops" "Crops de familles de poissons"
+    Invoke-Python -m outils.vision.train_classifier --data data/classification/waste_crops --model convnext_tiny --epochs 40 --batch 32 --imgsz 224 --workers $Workers --output runs/classification/waste_convnext_tiny
+    Invoke-Python -m outils.vision.train_yolo_classifier --data data/classification/fish_species_crops --weights yolo11s-cls.pt --imgsz 320 --epochs 60 --batch -1 --workers $Workers --name fish_yolo11s_cls
+}
+Write-Host "Vision Lab pipeline | Stage : $Stage" -ForegroundColor Cyan
+switch ($Stage) {
+    "check" {
+        $runtime = Get-VisionRuntime
+        $runtime | Format-List
+        if (-not $runtime.cuda) { Write-Warning "CUDA indisponible. Corrigez l'installation avant entraînement." }
+    }
+    "download" { Download-Datasets }
+    "audit" { Audit-Datasets }
+    "prepare" { Prepare-Crops }
+    "train-detection" { Train-Detectors }
+    "train-classification" { Train-Classifiers }
+    "all" {
+        Assert-GPU | Out-Null
+        Download-Datasets
+        Audit-Datasets
+        Prepare-Crops
+        Train-Detectors
+        Train-Classifiers
+    }
+}
+Write-Host ([Environment]::NewLine + "Étape '$Stage' terminée.") -ForegroundColor Green
