@@ -83,6 +83,7 @@ def main() -> None:
         patience=args.patience,
         cos_lr=True,
         amp=True,
+        dropout=0.2,
         cache=False,
         seed=args.seed,
         deterministic=True,
