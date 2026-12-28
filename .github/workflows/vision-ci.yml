@@ -20,6 +20,19 @@ jobs:
         run: python -m compileall -q outils tests
       - name: Run dataset utility tests
         run: python -m unittest discover -s tests -v
+      - name: Parse Windows PowerShell pipeline
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            "$PWD/scripts/run_vision_pipeline.ps1",
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | Format-List | Out-String | Write-Error
+          }
       - name: Validate notebook JSON
         run: |
           python - <<'PY'
