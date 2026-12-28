@@ -70,13 +70,20 @@ function Audit-Datasets {
 }
 function Prepare-Crops {
     Test-PathOrThrow "data/detection/waste/data.yaml" "Dataset déchets"
-    Test-PathOrThrow "data/detection/fish_species/data.yaml" "Dataset familles de poissons"
+    if (-not (Test-Path "data/classification/ozfish_families") -and (Test-Path "data/ozfish/crops") -and (Test-Path "data/ozfish/metadata.csv")) {
+        Invoke-Python -PythonArgs @('-m', 'outils.vision.datasets', 'prepare-ozfish', '--images', 'data/ozfish/crops', '--metadata', 'data/ozfish/metadata.csv', '--output', 'data/classification/ozfish_families', '--label-level', 'family', '--min-groups', '3')
+    }
+    if (-not (Test-Path "data/classification/ozfish_families") -and (Test-Path "data/detection/fish_species/data.yaml")) {
+        if (-not (Test-Path "data/classification/fish_species_crops")) {
+            Invoke-Python -PythonArgs @('-m', 'outils.vision.datasets', 'export-yolo-crops', '--data', 'data/detection/fish_species/data.yaml', '--output', 'data/classification/fish_species_crops')
+        }
+    }
     if (-not (Test-Path "data/classification/waste_crops")) {
         Invoke-Python -PythonArgs @('-m', 'outils.vision.datasets', 'export-yolo-crops', '--data', 'data/detection/waste/data.yaml', '--output', 'data/classification/waste_crops')
     } else { Write-Warning "Crops déchets déjà présents : supprimez le dossier pour les régénérer." }
-    if (-not (Test-Path "data/classification/fish_species_crops")) {
-        Invoke-Python -PythonArgs @('-m', 'outils.vision.datasets', 'export-yolo-crops', '--data', 'data/detection/fish_species/data.yaml', '--output', 'data/classification/fish_species_crops')
-    } else { Write-Warning "Crops poissons déjà présents : supprimez le dossier pour les régénérer." }
+    if (-not (Test-Path "data/classification/ozfish_families") -and -not (Test-Path "data/classification/fish_species_crops")) {
+        Write-Warning "OzFish non trouvé : le classifieur poissons utilisera le dataset de familles Roboflow s'il est téléchargé."
+    }
 }
 function Train-Detectors {
     Assert-GPU | Out-Null
@@ -88,9 +95,16 @@ function Train-Detectors {
 function Train-Classifiers {
     Assert-GPU | Out-Null
     Test-PathOrThrow "data/classification/waste_crops" "Crops de déchets"
-    Test-PathOrThrow "data/classification/fish_species_crops" "Crops de familles de poissons"
+    if (Test-Path "data/classification/ozfish_families") {
+        $FishClassificationData = "data/classification/ozfish_families"
+    } elseif (Test-Path "data/classification/fish_species_crops") {
+        $FishClassificationData = "data/classification/fish_species_crops"
+    } else {
+        throw "Aucun dataset de classification poissons préparé. Téléchargez OzFish ou fish_species_detection."
+    }
+    Test-PathOrThrow "data/classification/waste_crops" "Crops de déchets"
     Invoke-Python -PythonArgs @('-m', 'outils.vision.train_classifier', '--data', 'data/classification/waste_crops', '--model', 'convnext_tiny', '--epochs', '40', '--batch', '32', '--imgsz', '224', '--workers', "$Workers", '--output', 'runs/classification/waste_convnext_tiny')
-    Invoke-Python -PythonArgs @('-m', 'outils.vision.train_yolo_classifier', '--data', 'data/classification/fish_species_crops', '--weights', 'yolo11s-cls.pt', '--imgsz', '320', '--epochs', '60', '--batch', '-1', '--workers', "$Workers", '--name', 'fish_yolo11s_cls')
+    Invoke-Python -PythonArgs @('-m', 'outils.vision.train_yolo_classifier', '--data', $FishClassificationData, '--weights', 'yolo11s-cls.pt', '--imgsz', '320', '--epochs', '60', '--batch', '-1', '--workers', "$Workers", '--name', 'fish_yolo11s_cls')
 }
 Write-Host "Vision Lab pipeline | Stage : $Stage" -ForegroundColor Cyan
 switch ($Stage) {
