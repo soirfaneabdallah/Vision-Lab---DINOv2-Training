@@ -24,6 +24,7 @@ La version 5 affiche aussi un modèle YOLOv11 et des résultats de modèle publi
 - Classes : fish, small_fish, starfish, shrimp, jellyfish, crab.
 - Licence annoncée : CC BY 4.0.
 - Les images proviennent d'une caméra fixe dans le Limfjord au Danemark : c'est une source utile pour préentraîner/adapter un détecteur d'animaux marins, mais son domaine visuel est différent des récifs tropicaux comoriens.
+- Pour un détecteur de poissons uniquement, le notebook 03 filtre les classes `fish` et `small_fish` et réindexe automatiquement les labels ; il ne mélange donc pas crabes, crevettes, méduses et étoiles de mer dans la cible poisson.
 
 **Fish Detection — UNDP Annotate**
 - Source : https://universe.roboflow.com/undp-annotate/fish-detection-vppw6
