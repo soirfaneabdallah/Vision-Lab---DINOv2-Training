@@ -47,6 +47,25 @@ Les sources ci-dessous sont des points de départ publics. Elles ne remplacent p
 - Licence annoncée CC BY 4.0 sur la page du projet ; la page indique que les images sources sont du domaine public.
 - Ce dataset est petit : utile pour un essai de détection par familles, mais insuffisant à lui seul pour garantir une bonne généralisation à 28 espèces.
 
+
+## Poissons — classification fine-grained
+
+**OzFish — Australian Institute of Marine Science, UWA et Curtin University**
+- Source du dépôt et documentation : https://github.com/open-AIMS/ozfish
+- Téléchargement des crops : https://storage.pawsey.org.au/public/m/FDFML/crops
+- Métadonnées : https://storage.pawsey.org.au/public/m/FDFML/metadata
+- Environ 80 000 crops de poissons, 45 000 annotations de boîtes, 70 familles, 200 genres et 507 espèces.
+- Licence : Creative Commons Attribution 3.0 Australian.
+- Les crops possèdent des métadonnées `file_name`, `family`, `genus`, `species`. Le dépôt ajoute `prepare-ozfish`, qui construit les dossiers ImageFolder en séparant strictement les vidéos sources entre train, validation et test.
+- Recommandation : commencer au niveau `family` ou `genus` pour le préentraînement de classification, puis fine-tuner la tête sur les 28 espèces locales si les annotations le permettent. Le niveau `species` peut exclure les classes trop rares.
+- Limite de domaine : images BRUVS australiennes, donc le transfert vers les récifs comoriens doit être mesuré sur un test local indépendant.
+
+Exemple après téléchargement et extraction des crops et du CSV de métadonnées :
+
+```powershell
+python -m outils.vision.datasets prepare-ozfish --images data/ozfish/crops --metadata data/ozfish/metadata.csv --output data/classification/ozfish_families --label-level family --min-groups 3
+```
+
 ## Recommandation d'expérimentation
 
 1. Commencer par deux détecteurs distincts : déchets et animaux marins.
