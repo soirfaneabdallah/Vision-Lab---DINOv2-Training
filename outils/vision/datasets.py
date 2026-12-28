@@ -459,6 +459,10 @@ def prepare_ozfish_classification(
 
     records = []
     missing_images = 0
+    image_index = {
+        item.name: item for item in image_root.rglob("*")
+        if item.is_file() and item.suffix.lower() in IMAGE_EXTENSIONS
+    }
     with metadata_path.open("r", encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
         required = {"file_name", label_level}
@@ -472,8 +476,8 @@ def prepare_ozfish_classification(
             label = str(row.get(label_level, "")).strip()
             if not filename or not label or label.lower() in {"nan", "none", "unknown"}:
                 continue
-            image_path = image_root / filename
-            if not image_path.is_file():
+            image_path = image_index.get(filename)
+            if image_path is None:
                 missing_images += 1
                 continue
             match = re.match(r"^(.*?\.avi)\.", filename, flags=re.IGNORECASE)
