@@ -123,9 +123,11 @@ def validate_yolo_dataset(data_yaml: str | Path) -> dict[str, Any]:
     dataset_root = Path(cfg.get("path", yaml_path.parent))
     if not dataset_root.is_absolute():
         dataset_root = (yaml_path.parent / dataset_root).resolve()
-    for split in ("train", "val"):
-        if not cfg.get(split):
+    for split in ("train", "val", "test"):
+        if split in ("train", "val") and not cfg.get(split):
             raise ValueError(f"Le YAML YOLO ne définit pas le split obligatoire '{split}'.")
+        if not cfg.get(split):
+            continue
         values = cfg[split] if isinstance(cfg[split], list) else [cfg[split]]
         for value in values:
             candidate = Path(value)
