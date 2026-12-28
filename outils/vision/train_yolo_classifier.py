@@ -114,12 +114,6 @@ def main() -> None:
     test_root = Path(info["root"]) / "test"
     class_to_id = {name: index for index, name in enumerate(info["classes"])}
     model_names = best_model.names
-    name_to_id = {
-        str(name): index for index, name in (
-            model_names.items() if isinstance(model_names, dict)
-            else enumerate(model_names)
-        )
-    }
     y_true, y_pred = [], []
     for class_name in info["classes"]:
         source_dir = test_root / class_name
@@ -134,7 +128,11 @@ def main() -> None:
         for result in results:
             y_true.append(class_to_id[class_name])
             predicted_name = str(model_names[int(result.probs.top1)])
-            y_pred.append(class_to_id.get(predicted_name, name_to_id[predicted_name]))
+            if predicted_name not in class_to_id:
+                raise ValueError(
+                    f"Classe prédite inconnue dans le dataset : {predicted_name}"
+                )
+            y_pred.append(class_to_id[predicted_name])
 
     report = classification_report(
         y_true,
