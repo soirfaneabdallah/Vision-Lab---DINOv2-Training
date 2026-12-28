@@ -22,9 +22,11 @@ def __getattr__(name):
         from .data_loader import Load_data
         return Load_data
     if name in {"compare_models", "evaluation", "plot_result", "concat_datasets", "select_data"}:
-        from . import evaluation as evaluation_module
+        from importlib import import_module
+        evaluation_module = import_module(".evaluation", __name__)
         return getattr(evaluation_module, name)
     if name in {"JEPAMaskingConfig", "JEPAMaskGenerator", "IJEPADataGenerator"}:
-        from . import ijepa as ijepa_module
+        from importlib import import_module
+        ijepa_module = import_module(".ijepa", __name__)
         return getattr(ijepa_module, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
