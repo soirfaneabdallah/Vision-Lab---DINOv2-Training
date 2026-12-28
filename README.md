@@ -124,6 +124,18 @@ python -m outils.vision.train_yolo --data data/detection/fish/data.yaml --weight
 
 Le premier lancement télécharge les poids préentraînés Ultralytics si nécessaire. Les métriques et poids sont enregistrés dans `runs/detect/`.
 
+
+### Générer des datasets de classification depuis les annotations YOLO
+
+Les mêmes images annotées peuvent aussi servir à la classification : chaque bounding box est extraite en crop et rangée dans le dossier de sa classe. Les splits train/val/test du dataset de détection sont conservés.
+
+```powershell
+python -m outils.vision.datasets export-yolo-crops --data data/detection/waste/data.yaml --output data/classification/waste_crops
+python -m outils.vision.datasets export-yolo-crops --data data/detection/fish_brackish/data.yaml --output data/classification/fish_crops --classes fish small_fish
+```
+
+Consultez [docs/DATASETS.md](docs/DATASETS.md) pour les sources publiques recommandées, leurs classes, licences et limites de domaine.
+
 ## Entraînement classification
 
 ```powershell
