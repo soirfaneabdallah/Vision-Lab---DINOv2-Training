@@ -168,7 +168,7 @@ Pour les classifieurs, fournissez directement vos propres dossiers `train/<class
 ## Entraînement classification
 
 ```powershell
-python -m outils.vision.train_classifier --data data/classification/waste --model convnext_tiny --epochs 40 --batch 32 --output runs/classification/waste
+python -m outils.vision.train_classifier --data data/classification/waste_crops --model convnext_tiny --epochs 40 --batch 32 --output runs/classification/waste
 python -m outils.vision.train_yolo_classifier --data data/classification/fish_species_crops --weights yolo11s-cls.pt --imgsz 320 --epochs 60 --batch -1 --name fish_yolo11s_cls
 ```
 
