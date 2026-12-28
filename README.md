@@ -21,7 +21,8 @@ Ce dépôt conserve les travaux existants autour de DINOv2, I-JEPA et de la clas
 │   └── vision/
 │       ├── datasets.py                   # Téléchargement, validation, splits
 │       ├── train_yolo.py                 # Fine-tuning détection
-│       ├── train_classifier.py           # Fine-tuning classification
+│       ├── train_classifier.py           # Fine-tuning ConvNeXt/timm
+│       ├── train_yolo_classifier.py      # Fine-tuning YOLO classification
 │       ├── evaluate_yolo.py              # Évaluation sur val/test
 │       ├── predict_yolo.py               # Inférence détection
 │       └── predict_classifier.py         # Inférence classification
@@ -45,7 +46,7 @@ Le pipeline utilise des poids YOLO préentraînés (par défaut `yolo11s.pt`) et
 
 ### 2. Classification d'images — déchets et poissons
 
-Le pipeline utilise un backbone préentraîné via timm (par défaut ConvNeXt-Tiny), remplace la tête de classification et fine-tune le réseau.
+Pour les déchets, le pipeline utilise un backbone préentraîné via timm (par défaut ConvNeXt-Tiny). Pour les poissons, un second pipeline fine-tune directement `yolo11s-cls.pt`, la variante classification de YOLO. Ainsi, les poissons disposent d'une chaîne cohérente YOLO détection + YOLO classification sur les crops.
 
 Structure attendue :
 ```text
@@ -161,13 +162,13 @@ python -m outils.vision.train_yolo --weights runs/detect/fish_yolo11s/weights/be
 
 Le YAML local doit décrire les classes locales et les splits train/val (test recommandé). Si le nombre ou le sens des classes change, vérifiez les noms et annotations avant de lancer le fine-tuning ; la tête de détection doit correspondre à la nouvelle taxonomie.
 
-Pour les classifieurs, fournissez directement vos propres dossiers `train/<classe>`, `val/<classe>`, `test/<classe>` à `--data`. Le backbone ConvNeXt-Tiny est initialisé avec des poids ImageNet, sa tête est apprise en premier, puis tout le réseau est dégelé. Le macro-F1 de validation sélectionne le meilleur checkpoint.
+Pour les classifieurs, fournissez directement vos propres dossiers `train/<classe>`, `val/<classe>`, `test/<classe>` à `--data`. Le classifieur ConvNeXt-Tiny (déchets) est initialisé avec des poids ImageNet, sa tête est apprise en premier, puis tout le réseau est dégelé ; le macro-F1 de validation sélectionne le meilleur checkpoint. Le classifieur YOLO (poissons) utilise les poids `yolo11s-cls.pt` préentraînés et valide le meilleur checkpoint sur le split test.
 
 ## Entraînement classification
 
 ```powershell
 python -m outils.vision.train_classifier --data data/classification/waste --model convnext_tiny --epochs 40 --batch 32 --output runs/classification/waste
-python -m outils.vision.train_classifier --data data/classification/fish --model convnext_tiny --epochs 50 --batch 32 --output runs/classification/fish
+python -m outils.vision.train_yolo_classifier --data data/classification/fish_species_crops --weights yolo11s-cls.pt --imgsz 320 --epochs 60 --batch -1 --name fish_yolo11s_cls
 ```
 
 Les poids du meilleur modèle sont enregistrés dans `best.pt`, avec les classes et métriques dans `metrics.json`. Le backbone est d'abord gelé quelques époques, puis entièrement dégelé ; le meilleur checkpoint est sélectionné sur le macro-F1 de validation.
