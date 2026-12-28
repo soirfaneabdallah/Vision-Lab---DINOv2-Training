@@ -1,8 +1,6 @@
 # Vision pipelines — Python 3.10 à 3.12 recommandé sous Windows.
-# Installer torch et torchvision depuis https://pytorch.org/get-started/locally/
-# Choisir l'index CUDA correspondant au pilote et à la version PyTorch.
-torch
-torchvision
+# Installer torch ET torchvision ensemble depuis https://pytorch.org/get-started/locally/
+# Ne pas les installer ici : conserver la build CUDA choisie pour la machine.
 ultralytics>=8.3.0
 timm>=1.0.15
 torchmetrics>=1.6.0
