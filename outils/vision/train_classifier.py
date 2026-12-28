@@ -72,6 +72,7 @@ def make_loaders(root: Path, image_size: int, batch_size: int, workers: int):
 def run_epoch(model, loader, criterion, optimizer, scaler, device, train: bool):
     model.train(train)
     total_loss, correct, count = 0.0, 0, 0
+    all_targets, all_predictions = [], []
     context = torch.enable_grad() if train else torch.inference_mode()
     with context:
         bar = tqdm(loader, desc="train" if train else "validation", leave=False)
@@ -91,14 +92,20 @@ def run_epoch(model, loader, criterion, optimizer, scaler, device, train: bool):
                 scaler.scale(loss).backward()
                 scaler.step(optimizer)
                 scaler.update()
+            predictions = logits.argmax(1)
             total_loss += loss.item() * labels.size(0)
-            correct += (logits.argmax(1) == labels).sum().item()
+            correct += (predictions == labels).sum().item()
             count += labels.size(0)
+            all_targets.extend(labels.detach().cpu().tolist())
+            all_predictions.extend(predictions.detach().cpu().tolist())
             bar.set_postfix(
                 loss=f"{loss.item():.4f}",
                 acc=f"{correct / max(count, 1):.3f}",
             )
-    return total_loss / max(count, 1), correct / max(count, 1)
+    macro_f1 = f1_score(
+        all_targets, all_predictions, average="macro", zero_division=0
+    )
+    return total_loss / max(count, 1), correct / max(count, 1), float(macro_f1)
 
 
 def evaluate_test(model, loader, criterion, device, classes, output: Path):
@@ -209,7 +216,7 @@ def main():
     scaler = torch.amp.GradScaler("cuda", enabled=device.type == "cuda")
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=True)
-    best_acc, best_path, stale = -1.0, output / "best.pt", 0
+    best_acc, best_f1, best_path, stale = -1.0, -1.0, output / "best.pt", 0
     history = []
 
     for epoch in range(1, args.epochs + 1):
@@ -217,10 +224,10 @@ def main():
             for parameter in model.parameters():
                 parameter.requires_grad = True
             print("Backbone dégelé : fine-tuning complet activé.")
-        train_loss, train_acc = run_epoch(
+        train_loss, train_acc, train_f1 = run_epoch(
             model, train_loader, criterion, optimizer, scaler, device, True
         )
-        val_loss, val_acc = run_epoch(
+        val_loss, val_acc, val_f1 = run_epoch(
             model, val_loader, criterion, optimizer, scaler, device, False
         )
         scheduler.step()
@@ -228,17 +235,19 @@ def main():
             "epoch": epoch,
             "train_loss": train_loss,
             "train_acc": train_acc,
+            "train_macro_f1": train_f1,
             "val_loss": val_loss,
             "val_acc": val_acc,
+            "val_macro_f1": val_f1,
         }
         history.append(record)
         print(
             f"Epoch {epoch:03d}/{args.epochs} | "
-            f"train acc={train_acc:.4f} | val acc={val_acc:.4f} | "
-            f"val loss={val_loss:.4f}"
+            f"train acc={train_acc:.4f} F1={train_f1:.4f} | "
+            f"val acc={val_acc:.4f} F1={val_f1:.4f} | val loss={val_loss:.4f}"
         )
-        if val_acc > best_acc:
-            best_acc, stale = val_acc, 0
+        if val_f1 > best_f1:
+            best_acc, best_f1, stale = val_acc, val_f1, 0
             torch.save(
                 {
                     "model": model.state_dict(),
@@ -246,6 +255,7 @@ def main():
                     "classes": classes,
                     "image_size": args.imgsz,
                     "best_val_acc": best_acc,
+                    "best_val_macro_f1": best_f1,
                 },
                 best_path,
             )
@@ -265,6 +275,7 @@ def main():
         "classes": classes,
         "class_weights": class_weights.tolist(),
         "best_val_acc": best_acc,
+        "best_val_macro_f1": best_f1,
         "history": history,
         **test_metrics,
     }
