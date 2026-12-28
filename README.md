@@ -28,6 +28,14 @@ Ce dépôt conserve les travaux existants autour de DINOv2, I-JEPA et de la clas
 │       └── predict_classifier.py         # Inférence classification
 ├── configs/
 │   └── datasets.example.yaml
+├── docs/
+│   └── DATASETS.md
+├── scripts/
+│   └── run_vision_pipeline.ps1
+├── tests/
+│   └── test_vision_datasets.py
+├── .github/workflows/
+│   └── vision-ci.yml
 └── requirements-vision.txt
 ```
 
@@ -85,6 +93,9 @@ Si CUDA est indisponible, corriger l'installation PyTorch avant un entraînement
 Le script PowerShell regroupe les étapes de contrôle, téléchargement, audit, extraction des crops et entraînement. Il vérifie CUDA avant de lancer les entraînements et refuse par défaut de basculer silencieusement sur CPU :
 
 ```powershell
+# Autoriser le script pour cette session PowerShell uniquement si nécessaire
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+
 # Vérifier Python / PyTorch / GPU
 .\scripts\run_vision_pipeline.ps1 -Stage check
 
