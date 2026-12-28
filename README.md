@@ -158,6 +158,7 @@ Le premier entraînement sur les données publiques fournit un modèle de dépar
 ```powershell
 python -m outils.vision.train_yolo --weights runs/detect/waste_yolo11s/weights/best.pt --data data/local/waste/data.yaml --imgsz 960 --epochs 80 --batch -1 --name waste_local_finetuned
 python -m outils.vision.train_yolo --weights runs/detect/fish_yolo11s/weights/best.pt --data data/local/fish/data.yaml --imgsz 1024 --epochs 100 --batch -1 --name fish_local_finetuned
+python -m outils.vision.train_yolo_classifier --weights runs/classify/fish_yolo11s_cls/weights/best.pt --data data/classification/fish_local_28species --imgsz 320 --epochs 80 --batch -1 --name fish_28species_local
 ```
 
 Le YAML local doit décrire les classes locales et les splits train/val (test recommandé). Si le nombre ou le sens des classes change, vérifiez les noms et annotations avant de lancer le fine-tuning ; la tête de détection doit correspondre à la nouvelle taxonomie.
