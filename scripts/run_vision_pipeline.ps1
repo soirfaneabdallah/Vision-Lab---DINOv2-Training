@@ -69,8 +69,12 @@ function Audit-Datasets {
 function Prepare-Crops {
     Test-PathOrThrow "data/detection/waste/data.yaml" "Dataset déchets"
     Test-PathOrThrow "data/detection/fish_species/data.yaml" "Dataset familles de poissons"
-    Invoke-Python -PythonArgs @('-m', 'outils.vision.datasets', 'export-yolo-crops', '--data', 'data/detection/waste/data.yaml', '--output', 'data/classification/waste_crops')
-    Invoke-Python -PythonArgs @('-m', 'outils.vision.datasets', 'export-yolo-crops', '--data', 'data/detection/fish_species/data.yaml', '--output', 'data/classification/fish_species_crops')
+    if (-not (Test-Path "data/classification/waste_crops")) {
+        Invoke-Python -PythonArgs @('-m', 'outils.vision.datasets', 'export-yolo-crops', '--data', 'data/detection/waste/data.yaml', '--output', 'data/classification/waste_crops')
+    } else { Write-Warning "Crops déchets déjà présents : supprimez le dossier pour les régénérer." }
+    if (-not (Test-Path "data/classification/fish_species_crops")) {
+        Invoke-Python -PythonArgs @('-m', 'outils.vision.datasets', 'export-yolo-crops', '--data', 'data/detection/fish_species/data.yaml', '--output', 'data/classification/fish_species_crops')
+    } else { Write-Warning "Crops poissons déjà présents : supprimez le dossier pour les régénérer." }
 }
 function Train-Detectors {
     Assert-GPU | Out-Null
