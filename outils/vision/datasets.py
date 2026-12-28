@@ -101,7 +101,12 @@ def validate_yolo_dataset(data_yaml: str | Path) -> dict[str, Any]:
 
     names = cfg.get("names")
     if isinstance(names, list):
-        names = {i: name for i, name in enumerate(names)}
+        names = {i: str(name) for i, name in enumerate(names)}
+    elif isinstance(names, dict):
+        try:
+            names = {int(key): str(value) for key, value in names.items()}
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Les identifiants de classes dans 'names' doivent être entiers.") from exc
     if not isinstance(names, dict) or not names:
         raise ValueError(
             "Le YAML YOLO doit déclarer 'names' sous forme de liste ou dictionnaire."
