@@ -115,6 +115,15 @@ python -m outils.vision.datasets split-classification --source data/classificati
 
 **Précaution scientifique :** un split aléatoire par image peut provoquer une fuite de données si plusieurs images viennent de la même vidéo, plongée, caméra ou session. Dans ce cas, séparer les groupes par vidéo/site/session avant l'entraînement et contrôler les doublons/quasi-doublons.
 
+## Évaluer et utiliser un détecteur YOLO
+
+```powershell
+python -m outils.vision.evaluate_yolo --weights runs/detect/waste_yolo11s/weights/best.pt --data data/detection/waste/data.yaml --split test
+python -m outils.vision.predict_yolo --weights runs/detect/waste_yolo11s/weights/best.pt --source chemin/vers/image_ou_dossier --conf 0.25
+```
+
+L'évaluation indépendante produit les métriques précision, rappel, mAP50 et mAP50-95. L'inférence enregistre les images annotées dans `runs/predict/`.
+
 ## Entraînement YOLO
 
 ```powershell
