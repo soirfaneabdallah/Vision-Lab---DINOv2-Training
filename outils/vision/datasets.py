@@ -113,6 +113,10 @@ def validate_yolo_dataset(data_yaml: str | Path) -> dict[str, Any]:
         )
     if int(cfg.get("nc", len(names))) != len(names):
         raise ValueError("Incohérence entre nc et names dans le YAML.")
+    if sorted(names) != list(range(len(names))):
+        raise ValueError(
+            "Les identifiants de classes YOLO doivent être contigus de 0 à nc-1."
+        )
 
     dataset_root = Path(cfg.get("path", yaml_path.parent))
     if not dataset_root.is_absolute():
@@ -209,8 +213,8 @@ def export_yolo_crops(
     if not root.is_absolute():
         root = (yaml_path.parent / root).resolve()
     output = Path(output_dir).resolve()
-    if output == root:
-        raise ValueError("Le dossier de crops ne peut pas être la racine du dataset source.")
+    if output == root or root in output.parents:
+        raise ValueError("Le dossier de crops doit être distinct et extérieur à la racine du dataset source.")
 
     raw_names = cfg["names"]
     names = (
@@ -233,6 +237,11 @@ def export_yolo_crops(
                 raise ValueError(
                     f"Export crops : le split '{split}' doit être un dossier d'images, "
                     f"pas un fichier/liste : {image_dir}"
+                )
+            if output == image_dir or image_dir in output.parents or output in image_dir.parents:
+                raise ValueError(
+                    "Le dossier de crops doit être séparé des dossiers d'images source : "
+                    f"{image_dir}"
                 )
             parts = list(image_dir.parts)
             if "images" in parts:
