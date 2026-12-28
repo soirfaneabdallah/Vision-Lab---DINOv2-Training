@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
+import math
 import os
 import shutil
 from pathlib import Path
@@ -404,6 +406,130 @@ def filter_yolo_dataset_classes(
     return output_yaml
 
 
+
+def audit_yolo_dataset(data_yaml: str | Path, output_json: str | Path | None = None) -> dict[str, Any]:
+    """Audite les images et labels YOLO : fichiers manquants, classes et boîtes invalides."""
+    info = validate_yolo_dataset(data_yaml)
+    yaml_path = Path(info["yaml"])
+    with yaml_path.open("r", encoding="utf-8") as stream:
+        cfg = yaml.safe_load(stream) or {}
+    root = Path(cfg.get("path", yaml_path.parent))
+    if not root.is_absolute():
+        root = (yaml_path.parent / root).resolve()
+    names = info["names"]
+    report: dict[str, Any] = {
+        "yaml": str(yaml_path),
+        "classes": {str(class_id): str(name) for class_id, name in names.items()},
+        "splits": {},
+        "totals": {
+            "images": 0, "images_with_labels": 0, "images_without_labels": 0,
+            "objects": 0, "invalid_rows": 0, "invalid_boxes": 0,
+        },
+    }
+
+    for split in ("train", "val", "test"):
+        split_value = cfg.get(split)
+        if not split_value:
+            continue
+        image_dirs = split_value if isinstance(split_value, list) else [split_value]
+        split_report = {
+            "images": 0, "images_with_labels": 0, "images_without_labels": 0,
+            "objects": 0, "invalid_rows": 0, "invalid_boxes": 0,
+            "class_objects": {str(name): 0 for name in names.values()},
+            "examples": [],
+        }
+        for value in image_dirs:
+            image_dir = Path(value)
+            if not image_dir.is_absolute():
+                image_dir = (root / image_dir).resolve()
+            if not image_dir.is_dir():
+                raise ValueError(
+                    f"Audit YOLO : le split '{split}' doit être un dossier d'images : {image_dir}"
+                )
+            parts = list(image_dir.parts)
+            if "images" in parts:
+                parts[parts.index("images")] = "labels"
+                label_dir = Path(*parts)
+            else:
+                label_dir = image_dir.parent / "labels"
+
+            for image_path in sorted(
+                item for item in image_dir.rglob("*")
+                if item.is_file() and item.suffix.lower() in IMAGE_EXTENSIONS
+            ):
+                split_report["images"] += 1
+                label_path = label_dir / image_path.relative_to(image_dir).with_suffix(".txt")
+                if not label_path.is_file():
+                    split_report["images_without_labels"] += 1
+                    continue
+                split_report["images_with_labels"] += 1
+                for line_number, row in enumerate(
+                    label_path.read_text(encoding="utf-8").splitlines(), start=1
+                ):
+                    values = row.strip().split()
+                    if len(values) != 5:
+                        split_report["invalid_rows"] += 1
+                        if len(split_report["examples"]) < 20:
+                            split_report["examples"].append(
+                                f"{label_path}:{line_number}: expected 5 values"
+                            )
+                        continue
+                    try:
+                        class_value = float(values[0])
+                        coords = [float(value) for value in values[1:]]
+                        if not math.isfinite(class_value) or not class_value.is_integer():
+                            raise ValueError("invalid class id")
+                        class_id = int(class_value)
+                    except ValueError:
+                        split_report["invalid_rows"] += 1
+                        if len(split_report["examples"]) < 20:
+                            split_report["examples"].append(
+                                f"{label_path}:{line_number}: non-numeric values"
+                            )
+                        continue
+                    if class_id not in names:
+                        split_report["invalid_rows"] += 1
+                        if len(split_report["examples"]) < 20:
+                            split_report["examples"].append(
+                                f"{label_path}:{line_number}: unknown class {class_id}"
+                            )
+                        continue
+                    xc, yc, width, height = coords
+                    if (
+                        not all(math.isfinite(value) for value in coords)
+                        or width <= 0 or height <= 0
+                        or not (0 <= xc <= 1 and 0 <= yc <= 1)
+                        or not (0 < width <= 1 and 0 < height <= 1)
+                        or xc - width / 2 < -1e-6 or yc - height / 2 < -1e-6
+                        or xc + width / 2 > 1 + 1e-6
+                        or yc + height / 2 > 1 + 1e-6
+                    ):
+                        split_report["invalid_boxes"] += 1
+                        if len(split_report["examples"]) < 20:
+                            split_report["examples"].append(
+                                f"{label_path}:{line_number}: box outside image or invalid"
+                            )
+                        continue
+                    split_report["objects"] += 1
+                    split_report["class_objects"][str(names[class_id])] += 1
+
+        for key in (
+            "images", "images_with_labels", "images_without_labels",
+            "objects", "invalid_rows", "invalid_boxes",
+        ):
+            report["totals"][key] += split_report[key]
+        report["splits"][split] = split_report
+
+    if output_json:
+        output_path = Path(output_json)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(
+            json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        report["output_json"] = str(output_path.resolve())
+    return report
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Téléchargement et préparation des datasets."
@@ -420,6 +546,9 @@ def main() -> None:
     split.add_argument("--seed", type=int, default=42)
     validate = sub.add_parser("validate-yolo")
     validate.add_argument("--data", required=True)
+    audit = sub.add_parser("audit-yolo")
+    audit.add_argument("--data", required=True)
+    audit.add_argument("--output", default="runs/datasets/audit.json")
     crops = sub.add_parser("export-yolo-crops")
     crops.add_argument("--data", required=True)
     crops.add_argument("--output", required=True)
@@ -439,6 +568,11 @@ def main() -> None:
         )
     elif args.command == "validate-yolo":
         print(validate_yolo_dataset(args.data))
+    elif args.command == "audit-yolo":
+        print(json.dumps(
+            audit_yolo_dataset(args.data, args.output),
+            indent=2, ensure_ascii=False
+        ))
     elif args.command == "export-yolo-crops":
         print(export_yolo_crops(args.data, args.output, args.min_box_size, args.classes))
     else:
