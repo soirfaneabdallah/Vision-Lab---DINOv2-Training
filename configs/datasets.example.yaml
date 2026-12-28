@@ -3,12 +3,14 @@
 downloads:
   waste_detection:
     provider: roboflow
-    workspace: garbage-computer-vision
-    project: yolo-waste-detection-ujoik-mormk
-    version: 5
+    workspace: jerberts-workspace
+    project: waste-detection-vis
+    version: 4
     format: yolov8
     output_dir: data/detection/waste
 
+  # Dataset de déchets plus proche des classes visées : glass, organic et textile.
+  # Metal reste une classe générique, pas une classe "canette".
   fish_detection:
     provider: roboflow
     workspace: brad-dwyer
