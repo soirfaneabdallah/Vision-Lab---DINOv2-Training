@@ -149,6 +149,20 @@ python -m outils.vision.datasets export-yolo-crops --data data/detection/fish_br
 
 Consultez [docs/DATASETS.md](docs/DATASETS.md) pour les sources publiques recommandées, leurs classes, licences et limites de domaine.
 
+
+### Deuxième étape : fine-tuning sur les annotations locales
+
+Le premier entraînement sur les données publiques fournit un modèle de départ. Dès que les images locales (Moroni, Comores, récifs locaux) sont annotées avec la même convention, relancez le script en donnant le checkpoint public comme `--weights` :
+
+```powershell
+python -m outils.vision.train_yolo --weights runs/detect/waste_yolo11s/weights/best.pt --data data/local/waste/data.yaml --imgsz 960 --epochs 80 --batch -1 --name waste_local_finetuned
+python -m outils.vision.train_yolo --weights runs/detect/fish_yolo11s/weights/best.pt --data data/local/fish/data.yaml --imgsz 1024 --epochs 100 --batch -1 --name fish_local_finetuned
+```
+
+Le YAML local doit décrire les classes locales et les splits train/val (test recommandé). Si le nombre ou le sens des classes change, vérifiez les noms et annotations avant de lancer le fine-tuning ; la tête de détection doit correspondre à la nouvelle taxonomie.
+
+Pour les classifieurs, fournissez directement vos propres dossiers `train/<classe>`, `val/<classe>`, `test/<classe>` à `--data`. Le backbone ConvNeXt-Tiny est initialisé avec des poids ImageNet, sa tête est apprise en premier, puis tout le réseau est dégelé. Le macro-F1 de validation sélectionne le meilleur checkpoint.
+
 ## Entraînement classification
 
 ```powershell
