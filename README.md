@@ -21,7 +21,10 @@ Ce dépôt conserve les travaux existants autour de DINOv2, I-JEPA et de la clas
 │   └── vision/
 │       ├── datasets.py                   # Téléchargement, validation, splits
 │       ├── train_yolo.py                 # Fine-tuning détection
-│       └── train_classifier.py           # Fine-tuning classification
+│       ├── train_classifier.py           # Fine-tuning classification
+│       ├── evaluate_yolo.py              # Évaluation sur val/test
+│       ├── predict_yolo.py               # Inférence détection
+│       └── predict_classifier.py         # Inférence classification
 ├── configs/
 │   └── datasets.example.yaml
 └── requirements-vision.txt
