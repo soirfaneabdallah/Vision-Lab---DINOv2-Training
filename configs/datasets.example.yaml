@@ -1,0 +1,28 @@
+# Copier ce fichier vers configs/datasets.yaml et compléter les identifiants.
+# Ne jamais committer de clé API ou de données privées.
+downloads:
+  waste_detection:
+    provider: roboflow
+    workspace: YOUR_WORKSPACE
+    project: YOUR_WASTE_DETECTION_PROJECT
+    version: 1
+    format: yolov8
+    output_dir: data/detection/waste
+  fish_detection:
+    provider: roboflow
+    workspace: YOUR_WORKSPACE
+    project: YOUR_FISH_DETECTION_PROJECT
+    version: 1
+    format: yolov8
+    output_dir: data/detection/fish
+  waste_classification:
+    provider: kaggle
+    dataset: OWNER/DATASET-SLUG
+    output_dir: data/classification/waste_raw
+  fish_classification:
+    provider: kaggle
+    dataset: OWNER/DATASET-SLUG
+    output_dir: data/classification/fish_raw
+
+# Les jeux de détection YOLO doivent fournir data.yaml + images/ + labels/.
+# Les jeux de classification bruts doivent avoir un dossier par classe.
