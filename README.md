@@ -133,7 +133,7 @@ L'évaluation indépendante produit les métriques précision, rappel, mAP50 et 
 
 ```powershell
 python -m outils.vision.train_yolo --data data/detection/waste/data.yaml --weights yolo11s.pt --imgsz 960 --epochs 120 --batch -1 --name waste_yolo11s
-python -m outils.vision.train_yolo --data data/detection/fish/data.yaml --weights yolo11s.pt --imgsz 1024 --epochs 150 --batch -1 --name fish_yolo11s
+python -m outils.vision.train_yolo --data data/detection/fish_brackish_fish_only/data.yaml --weights yolo11s.pt --imgsz 1024 --epochs 150 --batch -1 --name fish_yolo11s
 ```
 
 Le premier lancement télécharge les poids préentraînés Ultralytics si nécessaire. Les métriques et poids sont enregistrés dans `runs/detect/`.
