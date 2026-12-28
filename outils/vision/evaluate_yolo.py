@@ -4,6 +4,8 @@ import argparse
 import json
 from pathlib import Path
 
+import yaml
+
 import torch
 from ultralytics import YOLO
 
@@ -24,6 +26,13 @@ def main() -> None:
     args = parser.parse_args()
 
     info = validate_yolo_dataset(args.data)
+    with Path(info["yaml"]).open("r", encoding="utf-8") as stream:
+        dataset_config = yaml.safe_load(stream) or {}
+    if not dataset_config.get(args.split):
+        raise ValueError(
+            f"Le dataset ne définit pas de split '{args.split}'. "
+            "Ajoutez un split test indépendant ou utilisez --split val."
+        )
     device = args.device
     if device == "auto":
         device = "0" if torch.cuda.is_available() else "cpu"
