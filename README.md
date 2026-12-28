@@ -105,6 +105,7 @@ Kaggle nécessite une authentification configurée avec KaggleHub. Les datasets 
 ```powershell
 python -m outils.vision.datasets validate-yolo --data data/detection/waste/data.yaml
 python -m outils.vision.datasets validate-yolo --data data/detection/fish_brackish/data.yaml
+python -m outils.vision.datasets filter-yolo-classes --data data/detection/fish_brackish/data.yaml --output data/detection/fish_brackish_fish_only --classes fish small_fish
 ```
 
 ### Créer les splits de classification
