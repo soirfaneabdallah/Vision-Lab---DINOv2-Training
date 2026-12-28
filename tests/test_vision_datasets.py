@@ -9,6 +9,7 @@ from PIL import Image
 
 from outils.vision.datasets import (
     export_yolo_crops,
+    filter_yolo_dataset_classes,
     prepare_classification_splits,
     validate_yolo_dataset,
 )
@@ -83,6 +84,37 @@ class DatasetUtilityTests(unittest.TestCase):
             self.assertEqual(sum(counts.values()), 40)
             self.assertEqual(len(list((root / "splits/train").rglob("*.jpg"))), counts["train"])
             self.assertEqual(len(list(source.rglob("*.jpg"))), 40)
+
+
+    def test_filter_yolo_classes_reindexes_and_writes_yaml(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for split in ("train", "val"):
+                (root / split / "images").mkdir(parents=True)
+                (root / split / "labels").mkdir(parents=True)
+                Image.new("RGB", (100, 80), (80, 100, 120)).save(
+                    root / split / "images" / "scene.jpg"
+                )
+                (root / split / "labels" / "scene.txt").write_text(
+                    "0 0.5 0.5 0.5 0.5\\n1 0.3 0.3 0.2 0.2\\n",
+                    encoding="utf-8",
+                )
+            yaml_path = root / "data.yaml"
+            yaml_path.write_text(yaml.safe_dump({
+                "path": ".",
+                "train": "train/images",
+                "val": "val/images",
+                "nc": 2,
+                "names": ["fish", "crab"],
+            }), encoding="utf-8")
+            filtered_yaml = filter_yolo_dataset_classes(
+                yaml_path, root / "filtered", ["crab"]
+            )
+            filtered = validate_yolo_dataset(filtered_yaml)
+            self.assertEqual(filtered["names"], {0: "crab"})
+            label_files = list((root / "filtered/train/labels").glob("*.txt"))
+            self.assertEqual(len(label_files), 1)
+            self.assertTrue(label_files[0].read_text(encoding="utf-8").startswith("0 "))
 
 
 if __name__ == "__main__":
