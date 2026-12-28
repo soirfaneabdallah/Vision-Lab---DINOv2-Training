@@ -48,6 +48,12 @@ function Download-Datasets {
     }
     Invoke-Python -PythonArgs @('-m', 'outils.vision.datasets', 'download-all', '--config', 'configs/datasets.yaml', '--continue-on-error')
 }
+function Test-HasTestSplit {
+    param([string]$YamlPath)
+    $value = & python -c "import sys,yaml; cfg=yaml.safe_load(open(sys.argv[1], encoding='utf-8')); print(bool(cfg.get('test')))" $YamlPath
+    if ($LASTEXITCODE -ne 0) { throw "Impossible de lire le YAML : $YamlPath" }
+    return ($value -eq "True")
+}
 function Audit-Datasets {
     $datasets = @(
         @{Yaml="data/detection/waste/data.yaml"; Name="waste"},
@@ -90,7 +96,13 @@ function Train-Detectors {
     Test-PathOrThrow "data/detection/waste/data.yaml" "Dataset déchets"
     Test-PathOrThrow "data/detection/fish_brackish_fish_only/data.yaml" "Dataset poissons filtré"
     Invoke-Python -PythonArgs @('-m', 'outils.vision.train_yolo', '--data', 'data/detection/waste/data.yaml', '--weights', 'yolo11s.pt', '--imgsz', '960', '--epochs', '120', '--batch', '-1', '--workers', "$Workers", '--name', 'waste_yolo11s')
+    if (Test-HasTestSplit "data/detection/waste/data.yaml") {
+        Invoke-Python -PythonArgs @('-m', 'outils.vision.evaluate_yolo', '--weights', 'runs/detect/waste_yolo11s/weights/best.pt', '--data', 'data/detection/waste/data.yaml', '--split', 'test', '--imgsz', '960', '--name', 'waste_test')
+    } else { Write-Warning "Pas de split test déchets : aucune métrique indépendante ne sera produite." }
     Invoke-Python -PythonArgs @('-m', 'outils.vision.train_yolo', '--data', 'data/detection/fish_brackish_fish_only/data.yaml', '--weights', 'yolo11s.pt', '--imgsz', '1024', '--epochs', '150', '--batch', '-1', '--workers', "$Workers", '--name', 'fish_yolo11s')
+    if (Test-HasTestSplit "data/detection/fish_brackish_fish_only/data.yaml") {
+        Invoke-Python -PythonArgs @('-m', 'outils.vision.evaluate_yolo', '--weights', 'runs/detect/fish_yolo11s/weights/best.pt', '--data', 'data/detection/fish_brackish_fish_only/data.yaml', '--split', 'test', '--imgsz', '1024', '--name', 'fish_test')
+    } else { Write-Warning "Pas de split test poissons : aucune métrique indépendante ne sera produite." }
 }
 function Train-Classifiers {
     Assert-GPU | Out-Null
