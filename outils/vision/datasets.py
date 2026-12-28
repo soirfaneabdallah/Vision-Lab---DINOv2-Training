@@ -543,6 +543,16 @@ def main() -> None:
     download = sub.add_parser("download")
     download.add_argument("--config", default="configs/datasets.yaml")
     download.add_argument("--dataset", required=True)
+    download_all = sub.add_parser("download-all")
+    download_all.add_argument("--config", default="configs/datasets.yaml")
+    download_all.add_argument(
+        "--datasets", nargs="+",
+        default=["waste_detection", "fish_detection", "fish_detection_undp", "fish_species_detection"],
+    )
+    download_all.add_argument(
+        "--continue-on-error", action="store_true",
+        help="Continuer les autres téléchargements si une source échoue.",
+    )
     split = sub.add_parser("split-classification")
     split.add_argument("--source", required=True)
     split.add_argument("--output", required=True)
@@ -567,6 +577,25 @@ def main() -> None:
 
     if args.command == "download":
         download_dataset(args.config, args.dataset)
+    elif args.command == "download-all":
+        results = {}
+        for dataset_key in args.datasets:
+            try:
+                results[dataset_key] = {
+                    "status": "downloaded",
+                    "path": str(download_dataset(args.config, dataset_key)),
+                }
+            except Exception as exc:
+                results[dataset_key] = {
+                    "status": "failed",
+                    "error": f"{type(exc).__name__}: {exc}",
+                }
+                print(f"Échec {dataset_key}: {exc}")
+                if not args.continue_on_error:
+                    break
+        print(json.dumps(results, indent=2, ensure_ascii=False))
+        if any(item["status"] == "failed" for item in results.values()):
+            raise SystemExit(1)
     elif args.command == "split-classification":
         prepare_classification_splits(
             args.source, args.output, args.val, args.test, args.seed
