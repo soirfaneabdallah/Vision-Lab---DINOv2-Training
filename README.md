@@ -137,6 +137,7 @@ python -m outils.vision.datasets validate-yolo --data data/detection/waste/data.
 python -m outils.vision.datasets validate-yolo --data data/detection/fish_brackish/data.yaml
 python -m outils.vision.datasets audit-yolo --data data/detection/waste/data.yaml --output runs/datasets/waste_audit.json
 python -m outils.vision.datasets audit-yolo --data data/detection/fish_brackish/data.yaml --output runs/datasets/fish_audit.json
+python -m outils.vision.datasets preview-yolo --data data/detection/waste/data.yaml --split train --samples 12
 python -m outils.vision.datasets filter-yolo-classes --data data/detection/fish_brackish/data.yaml --output data/detection/fish_brackish_fish_only --classes fish small_fish
 ```
 
