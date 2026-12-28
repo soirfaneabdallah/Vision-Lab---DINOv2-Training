@@ -10,9 +10,9 @@ $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 
 function Invoke-Python {
-    param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Arguments)
-    Write-Host ([Environment]::NewLine + "> python $($Arguments -join ' ')") -ForegroundColor Cyan
-    & python @Arguments
+    param([string[]]$PythonArgs)
+    Write-Host ([Environment]::NewLine + "> python $($PythonArgs -join ' ')") -ForegroundColor Cyan
+    & python @PythonArgs
     if ($LASTEXITCODE -ne 0) { throw "La commande Python a échoué (code $LASTEXITCODE)." }
 }
 function Test-PathOrThrow {
@@ -46,7 +46,7 @@ function Download-Datasets {
     if (-not $env:ROBOFLOW_API_KEY) {
         throw "ROBOFLOW_API_KEY n'est pas défini. Définissez cette variable d'environnement dans PowerShell. Ne mettez jamais la clé dans Git."
     }
-    Invoke-Python -m outils.vision.datasets download-all --config configs/datasets.yaml --continue-on-error
+    Invoke-Python -PythonArgs @('-m', 'outils.vision.datasets', 'download-all', '--config', 'configs/datasets.yaml', '--continue-on-error')
 }
 function Audit-Datasets {
     $datasets = @(
@@ -57,34 +57,34 @@ function Audit-Datasets {
     )
     foreach ($dataset in $datasets) {
         if (Test-Path $dataset.Yaml) {
-            Invoke-Python -m outils.vision.datasets validate-yolo --data $dataset.Yaml
-            Invoke-Python -m outils.vision.datasets audit-yolo --data $dataset.Yaml --output "runs/datasets/$($dataset.Name)_audit.json"
+            Invoke-Python -PythonArgs @('-m', 'outils.vision.datasets', 'validate-yolo', '--data', $dataset.Yaml)
+            Invoke-Python -PythonArgs @('-m', 'outils.vision.datasets', 'audit-yolo', '--data', $dataset.Yaml, '--output', "runs/datasets/$($dataset.Name)_audit.json")
         } else { Write-Warning "Dataset non téléchargé : $($dataset.Yaml)" }
     }
     if (Test-Path "data/detection/fish_brackish/data.yaml") {
-        Invoke-Python -m outils.vision.datasets filter-yolo-classes --data data/detection/fish_brackish/data.yaml --output data/detection/fish_brackish_fish_only --classes fish small_fish
-        Invoke-Python -m outils.vision.datasets audit-yolo --data data/detection/fish_brackish_fish_only/data.yaml --output runs/datasets/fish_brackish_fish_only_audit.json
+        Invoke-Python -PythonArgs @('-m', 'outils.vision.datasets', 'filter-yolo-classes', '--data', 'data/detection/fish_brackish/data.yaml', '--output', 'data/detection/fish_brackish_fish_only', '--classes', 'fish', 'small_fish')
+        Invoke-Python -PythonArgs @('-m', 'outils.vision.datasets', 'audit-yolo', '--data', 'data/detection/fish_brackish_fish_only/data.yaml', '--output', 'runs/datasets/fish_brackish_fish_only_audit.json')
     }
 }
 function Prepare-Crops {
     Test-PathOrThrow "data/detection/waste/data.yaml" "Dataset déchets"
     Test-PathOrThrow "data/detection/fish_species/data.yaml" "Dataset familles de poissons"
-    Invoke-Python -m outils.vision.datasets export-yolo-crops --data data/detection/waste/data.yaml --output data/classification/waste_crops
-    Invoke-Python -m outils.vision.datasets export-yolo-crops --data data/detection/fish_species/data.yaml --output data/classification/fish_species_crops
+    Invoke-Python -PythonArgs @('-m', 'outils.vision.datasets', 'export-yolo-crops', '--data', 'data/detection/waste/data.yaml', '--output', 'data/classification/waste_crops')
+    Invoke-Python -PythonArgs @('-m', 'outils.vision.datasets', 'export-yolo-crops', '--data', 'data/detection/fish_species/data.yaml', '--output', 'data/classification/fish_species_crops')
 }
 function Train-Detectors {
     Assert-GPU | Out-Null
     Test-PathOrThrow "data/detection/waste/data.yaml" "Dataset déchets"
     Test-PathOrThrow "data/detection/fish_brackish_fish_only/data.yaml" "Dataset poissons filtré"
-    Invoke-Python -m outils.vision.train_yolo --data data/detection/waste/data.yaml --weights yolo11s.pt --imgsz 960 --epochs 120 --batch -1 --workers $Workers --name waste_yolo11s
-    Invoke-Python -m outils.vision.train_yolo --data data/detection/fish_brackish_fish_only/data.yaml --weights yolo11s.pt --imgsz 1024 --epochs 150 --batch -1 --workers $Workers --name fish_yolo11s
+    Invoke-Python -PythonArgs @('-m', 'outils.vision.train_yolo', '--data', 'data/detection/waste/data.yaml', '--weights', 'yolo11s.pt', '--imgsz', '960', '--epochs', '120', '--batch', '-1', '--workers', "$Workers", '--name', 'waste_yolo11s')
+    Invoke-Python -PythonArgs @('-m', 'outils.vision.train_yolo', '--data', 'data/detection/fish_brackish_fish_only/data.yaml', '--weights', 'yolo11s.pt', '--imgsz', '1024', '--epochs', '150', '--batch', '-1', '--workers', "$Workers", '--name', 'fish_yolo11s')
 }
 function Train-Classifiers {
     Assert-GPU | Out-Null
     Test-PathOrThrow "data/classification/waste_crops" "Crops de déchets"
     Test-PathOrThrow "data/classification/fish_species_crops" "Crops de familles de poissons"
-    Invoke-Python -m outils.vision.train_classifier --data data/classification/waste_crops --model convnext_tiny --epochs 40 --batch 32 --imgsz 224 --workers $Workers --output runs/classification/waste_convnext_tiny
-    Invoke-Python -m outils.vision.train_yolo_classifier --data data/classification/fish_species_crops --weights yolo11s-cls.pt --imgsz 320 --epochs 60 --batch -1 --workers $Workers --name fish_yolo11s_cls
+    Invoke-Python -PythonArgs @('-m', 'outils.vision.train_classifier', '--data', 'data/classification/waste_crops', '--model', 'convnext_tiny', '--epochs', '40', '--batch', '32', '--imgsz', '224', '--workers', "$Workers", '--output', 'runs/classification/waste_convnext_tiny')
+    Invoke-Python -PythonArgs @('-m', 'outils.vision.train_yolo_classifier', '--data', 'data/classification/fish_species_crops', '--weights', 'yolo11s-cls.pt', '--imgsz', '320', '--epochs', '60', '--batch', '-1', '--workers', "$Workers", '--name', 'fish_yolo11s_cls')
 }
 Write-Host "Vision Lab pipeline | Stage : $Stage" -ForegroundColor Cyan
 switch ($Stage) {
