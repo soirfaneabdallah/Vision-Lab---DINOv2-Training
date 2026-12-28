@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import shutil
 from pathlib import Path
+
+from PIL import Image
 from typing import Any
 
 import yaml
@@ -183,6 +186,105 @@ def prepare_classification_splits(
     return counts
 
 
+
+def export_yolo_crops(
+    data_yaml: str | Path,
+    output_dir: str | Path,
+    min_box_size: int = 12,
+) -> dict[str, int]:
+    """Extrait les boîtes YOLO en crops ImageFolder tout en conservant train/val/test."""
+    info = validate_yolo_dataset(data_yaml)
+    yaml_path = Path(info["yaml"])
+    with yaml_path.open("r", encoding="utf-8") as stream:
+        cfg = yaml.safe_load(stream) or {}
+    root = Path(cfg.get("path", yaml_path.parent))
+    if not root.is_absolute():
+        root = (yaml_path.parent / root).resolve()
+    output = Path(output_dir).resolve()
+    if output == root or root in output.parents:
+        raise ValueError("Le dossier de crops doit être séparé du dataset source.")
+
+    raw_names = cfg["names"]
+    names = (
+        {int(key): str(value) for key, value in raw_names.items()}
+        if isinstance(raw_names, dict)
+        else {index: str(value) for index, value in enumerate(raw_names)}
+    )
+    counts = {"train": 0, "val": 0, "test": 0, "missing_labels": 0, "invalid_boxes": 0}
+
+    for split in ("train", "val", "test"):
+        split_value = cfg.get(split)
+        if not split_value:
+            continue
+        image_dirs = split_value if isinstance(split_value, list) else [split_value]
+        for image_dir_value in image_dirs:
+            image_dir = Path(image_dir_value)
+            if not image_dir.is_absolute():
+                image_dir = (root / image_dir).resolve()
+            if not image_dir.is_dir():
+                raise ValueError(
+                    f"Export crops : le split '{split}' doit être un dossier d'images, "
+                    f"pas un fichier/liste : {image_dir}"
+                )
+            parts = list(image_dir.parts)
+            if "images" in parts:
+                parts[parts.index("images")] = "labels"
+                label_dir = Path(*parts)
+            else:
+                label_dir = image_dir.parent / "labels"
+
+            for image_path in sorted(
+                p for p in image_dir.rglob("*")
+                if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS
+            ):
+                label_path = label_dir / image_path.relative_to(image_dir).with_suffix(".txt")
+                if not label_path.is_file():
+                    counts["missing_labels"] += 1
+                    continue
+                try:
+                    with Image.open(image_path) as source_image:
+                        image = source_image.convert("RGB")
+                        width, height = image.size
+                        rows = label_path.read_text(encoding="utf-8").splitlines()
+                        for index, row in enumerate(rows):
+                            values = row.strip().split()
+                            if len(values) != 5:
+                                counts["invalid_boxes"] += 1
+                                continue
+                            class_id = int(float(values[0]))
+                            if class_id not in names:
+                                counts["invalid_boxes"] += 1
+                                continue
+                            xc, yc, bw, bh = map(float, values[1:])
+                            x1 = max(0, int((xc - bw / 2) * width))
+                            y1 = max(0, int((yc - bh / 2) * height))
+                            x2 = min(width, int((xc + bw / 2) * width))
+                            y2 = min(height, int((yc + bh / 2) * height))
+                            if x2 - x1 < min_box_size or y2 - y1 < min_box_size:
+                                counts["invalid_boxes"] += 1
+                                continue
+                            crop = image.crop((x1, y1, x2, y2))
+                            class_dir = output / split / names[class_id]
+                            class_dir.mkdir(parents=True, exist_ok=True)
+                            digest = hashlib.sha1(
+                                str(image_path.resolve()).encode("utf-8")
+                            ).hexdigest()[:12]
+                            crop.save(
+                                class_dir / f"{digest}_{index:04d}.jpg",
+                                quality=95,
+                            )
+                            counts[split] += 1
+                except (OSError, ValueError) as exc:
+                    print(f"Image ignorée ({image_path}) : {exc}")
+
+    print("Crops exportés :", counts)
+    print(
+        "Les splits source sont conservés : un crop ne passe donc pas de train "
+        "à test. Vérifiez toutefois les séquences/vidéos communes entre splits."
+    )
+    return counts
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Téléchargement et préparation des datasets."
@@ -199,6 +301,10 @@ def main() -> None:
     split.add_argument("--seed", type=int, default=42)
     validate = sub.add_parser("validate-yolo")
     validate.add_argument("--data", required=True)
+    crops = sub.add_parser("export-yolo-crops")
+    crops.add_argument("--data", required=True)
+    crops.add_argument("--output", required=True)
+    crops.add_argument("--min-box-size", type=int, default=12)
     args = parser.parse_args()
 
     if args.command == "download":
@@ -207,8 +313,10 @@ def main() -> None:
         prepare_classification_splits(
             args.source, args.output, args.val, args.test, args.seed
         )
-    else:
+    elif args.command == "validate-yolo":
         print(validate_yolo_dataset(args.data))
+    else:
+        print(export_yolo_crops(args.data, args.output, args.min_box_size))
 
 
 if __name__ == "__main__":
