@@ -37,7 +37,7 @@ Ce dépôt conserve les travaux existants autour de DINOv2, I-JEPA et de la clas
 
 Le pipeline utilise des poids YOLO préentraînés (par défaut `yolo11s.pt`) et les adapte à des annotations de boîtes englobantes. Les exports YOLO doivent fournir un `data.yaml`, les images et les fichiers labels.
 
-- Déchets : détecter chaque objet et sa catégorie (plastique, canette, verre, etc. selon le schéma d'annotation).
+- Déchets : détecter les catégories génériques disponibles dans le dataset public : Paper, Plastic, Glass, Metal, Cardboard, Battery, Organic, Other et Textile. La classe Metal n'est pas équivalente à Canette.
 - Poissons : détecter les individus, éventuellement avec une classe par espèce si le volume et la qualité des annotations le permettent. Sinon, commencer par une classe générique `fish`, puis affiner.
 - Configuration initiale : 960 px, batch automatique, AMP, AdamW, arrêt anticipé.
 - Le modèle est préentraîné ; il ne s'agit pas d'un entraînement depuis zéro.
@@ -97,6 +97,8 @@ python -m outils.vision.datasets download --dataset waste_detection
 python -m outils.vision.datasets download --dataset fish_detection
 python -m outils.vision.datasets download --dataset fish_detection_undp
 python -m outils.vision.datasets download --dataset fish_species_detection
+# ou lancer les 4 téléchargements configurés en une commande
+python -m outils.vision.datasets download-all --continue-on-error
 ```
 
 Les sources Roboflow publiques sont préconfigurées dans `configs/datasets.example.yaml`. Définissez `ROBOFLOW_API_KEY` avant le téléchargement. Les sources Kaggle restent prises en charge par l'outil si vous ajoutez vos propres entrées dans le YAML. Vérifiez toujours les licences et les conventions d'annotation avant de fusionner les datasets.
@@ -106,6 +108,8 @@ Les sources Roboflow publiques sont préconfigurées dans `configs/datasets.exam
 ```powershell
 python -m outils.vision.datasets validate-yolo --data data/detection/waste/data.yaml
 python -m outils.vision.datasets validate-yolo --data data/detection/fish_brackish/data.yaml
+python -m outils.vision.datasets audit-yolo --data data/detection/waste/data.yaml --output runs/datasets/waste_audit.json
+python -m outils.vision.datasets audit-yolo --data data/detection/fish_brackish/data.yaml --output runs/datasets/fish_audit.json
 python -m outils.vision.datasets filter-yolo-classes --data data/detection/fish_brackish/data.yaml --output data/detection/fish_brackish_fish_only --classes fish small_fish
 ```
 
@@ -148,7 +152,7 @@ python -m outils.vision.datasets export-yolo-crops --data data/detection/waste/d
 python -m outils.vision.datasets export-yolo-crops --data data/detection/fish_brackish/data.yaml --output data/classification/fish_crops --classes fish small_fish
 ```
 
-Consultez [docs/DATASETS.md](docs/DATASETS.md) pour les sources publiques recommandées, leurs classes, licences et limites de domaine.
+Consultez [docs/DATASETS.md](docs/DATASETS.md) pour les sources publiques recommandées, leurs classes, licences et limites de domaine. Le rapport `audit-yolo` vérifie les annotations, compte les objets par classe et signale les lignes ou boîtes invalides.
 
 
 ### Deuxième étape : fine-tuning sur les annotations locales
