@@ -104,6 +104,9 @@ def validate_yolo_dataset(data_yaml: str | Path) -> dict[str, Any]:
     if int(cfg.get("nc", len(names))) != len(names):
         raise ValueError("Incohérence entre nc et names dans le YAML.")
 
+    dataset_root = Path(cfg.get("path", yaml_path.parent))
+    if not dataset_root.is_absolute():
+        dataset_root = (yaml_path.parent / dataset_root).resolve()
     for split in ("train", "val"):
         if not cfg.get(split):
             raise ValueError(f"Le YAML YOLO ne définit pas le split obligatoire '{split}'.")
@@ -111,7 +114,7 @@ def validate_yolo_dataset(data_yaml: str | Path) -> dict[str, Any]:
         for value in values:
             candidate = Path(value)
             if not candidate.is_absolute():
-                candidate = (yaml_path.parent / candidate).resolve()
+                candidate = (dataset_root / candidate).resolve()
             if not candidate.exists():
                 raise FileNotFoundError(
                     f"Chemin '{split}' introuvable : {candidate}"
