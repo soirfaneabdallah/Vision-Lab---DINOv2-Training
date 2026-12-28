@@ -288,6 +288,118 @@ def export_yolo_crops(
     return counts
 
 
+
+def filter_yolo_dataset_classes(
+    data_yaml: str | Path,
+    output_dir: str | Path,
+    include_classes: list[str],
+) -> Path:
+    """Copie un dataset YOLO en ne gardant que les classes demandées et réindexe les labels."""
+    if not include_classes:
+        raise ValueError("Indiquez au moins une classe à conserver.")
+    info = validate_yolo_dataset(data_yaml)
+    yaml_path = Path(info["yaml"])
+    with yaml_path.open("r", encoding="utf-8") as stream:
+        cfg = yaml.safe_load(stream) or {}
+    root = Path(cfg.get("path", yaml_path.parent))
+    if not root.is_absolute():
+        root = (yaml_path.parent / root).resolve()
+    raw_names = cfg["names"]
+    names = (
+        {int(key): str(value) for key, value in raw_names.items()}
+        if isinstance(raw_names, dict)
+        else {index: str(value) for index, value in enumerate(raw_names)}
+    )
+    missing = [name for name in include_classes if name not in names.values()]
+    if missing:
+        raise ValueError(
+            f"Classes inconnues : {missing}. Classes disponibles : {list(names.values())}"
+        )
+    selected_ids = {old_id: new_id for new_id, name in enumerate(include_classes)
+                    for old_id, old_name in names.items() if old_name == name}
+    output = Path(output_dir).resolve()
+    if output == root:
+        raise ValueError("Le dossier de sortie doit être distinct du dataset source.")
+    output.mkdir(parents=True, exist_ok=True)
+    summary = {}
+
+    for split in ("train", "val", "test"):
+        split_value = cfg.get(split)
+        if not split_value:
+            continue
+        image_dirs = split_value if isinstance(split_value, list) else [split_value]
+        copied = 0
+        for image_dir_value in image_dirs:
+            image_dir = Path(image_dir_value)
+            if not image_dir.is_absolute():
+                image_dir = (root / image_dir).resolve()
+            if not image_dir.is_dir():
+                raise ValueError(f"Le split '{split}' doit être un dossier : {image_dir}")
+            parts = list(image_dir.parts)
+            if "images" in parts:
+                parts[parts.index("images")] = "labels"
+                label_dir = Path(*parts)
+            else:
+                label_dir = image_dir.parent / "labels"
+            target_images = output / split / "images"
+            target_labels = output / split / "labels"
+            target_images.mkdir(parents=True, exist_ok=True)
+            target_labels.mkdir(parents=True, exist_ok=True)
+
+            for image_path in sorted(
+                p for p in image_dir.rglob("*")
+                if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS
+            ):
+                label_path = label_dir / image_path.relative_to(image_dir).with_suffix(".txt")
+                if not label_path.is_file():
+                    continue
+                filtered = []
+                for row in label_path.read_text(encoding="utf-8").splitlines():
+                    values = row.strip().split()
+                    if len(values) != 5:
+                        continue
+                    try:
+                        old_id = int(float(values[0]))
+                    except ValueError:
+                        continue
+                    if old_id in selected_ids:
+                        values[0] = str(selected_ids[old_id])
+                        filtered.append(" ".join(values))
+                if not filtered:
+                    continue
+                digest = hashlib.sha1(
+                    str(image_path.resolve()).encode("utf-8")
+                ).hexdigest()[:12]
+                target_name = f"{digest}{image_path.suffix.lower()}"
+                shutil.copy2(image_path, target_images / target_name)
+                (target_labels / f"{digest}.txt").write_text(
+                    "\n".join(filtered) + "\n", encoding="utf-8"
+                )
+                copied += 1
+        summary[split] = copied
+
+    if summary.get("train", 0) == 0 or summary.get("val", 0) == 0:
+        raise ValueError(
+            f"Le filtrage ne laisse pas d'images suffisantes en train/val : {summary}"
+        )
+    new_config = {
+        "path": str(output),
+        "train": "train/images",
+        "val": "val/images",
+        "names": list(include_classes),
+        "nc": len(include_classes),
+    }
+    if summary.get("test", 0):
+        new_config["test"] = "test/images"
+    output_yaml = output / "data.yaml"
+    output_yaml.write_text(
+        yaml.safe_dump(new_config, sort_keys=False, allow_unicode=True),
+        encoding="utf-8",
+    )
+    print(f"Dataset filtré : {summary} -> {output_yaml}")
+    return output_yaml
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Téléchargement et préparation des datasets."
@@ -309,6 +421,10 @@ def main() -> None:
     crops.add_argument("--output", required=True)
     crops.add_argument("--min-box-size", type=int, default=12)
     crops.add_argument("--classes", nargs="+", default=None, help="Noms des classes à extraire (facultatif).")
+    filter_classes = sub.add_parser("filter-yolo-classes")
+    filter_classes.add_argument("--data", required=True)
+    filter_classes.add_argument("--output", required=True)
+    filter_classes.add_argument("--classes", nargs="+", required=True)
     args = parser.parse_args()
 
     if args.command == "download":
@@ -319,8 +435,10 @@ def main() -> None:
         )
     elif args.command == "validate-yolo":
         print(validate_yolo_dataset(args.data))
-    else:
+    elif args.command == "export-yolo-crops":
         print(export_yolo_crops(args.data, args.output, args.min_box_size, args.classes))
+    else:
+        print(filter_yolo_dataset_classes(args.data, args.output, args.classes))
 
 
 if __name__ == "__main__":
