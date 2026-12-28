@@ -8,6 +8,7 @@ import yaml
 from PIL import Image
 
 from outils.vision.datasets import (
+    audit_yolo_dataset,
     export_yolo_crops,
     filter_yolo_dataset_classes,
     prepare_classification_splits,
@@ -115,6 +116,37 @@ class DatasetUtilityTests(unittest.TestCase):
             label_files = list((root / "filtered/train/labels").glob("*.txt"))
             self.assertEqual(len(label_files), 1)
             self.assertTrue(label_files[0].read_text(encoding="utf-8").startswith("0 "))
+
+
+    def test_audit_yolo_counts_classes_and_invalid_boxes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for split in ("train", "val"):
+                (root / split / "images").mkdir(parents=True)
+                (root / split / "labels").mkdir(parents=True)
+                Image.new("RGB", (100, 80), (80, 100, 120)).save(
+                    root / split / "images" / "scene.jpg"
+                )
+                (root / split / "labels" / "scene.txt").write_text(
+                    "0 0.5 0.5 0.5 0.5\\n"
+                    "1 1.5 0.5 0.5 0.5\\n"
+                    "bad row\\n",
+                    encoding="utf-8",
+                )
+            yaml_path = root / "data.yaml"
+            yaml_path.write_text(yaml.safe_dump({
+                "path": ".",
+                "train": "train/images",
+                "val": "val/images",
+                "nc": 2,
+                "names": ["fish", "crab"],
+            }), encoding="utf-8")
+            report = audit_yolo_dataset(yaml_path, root / "audit.json")
+            self.assertEqual(report["totals"]["images"], 2)
+            self.assertEqual(report["totals"]["objects"], 2)
+            self.assertEqual(report["totals"]["invalid_boxes"], 2)
+            self.assertEqual(report["totals"]["invalid_rows"], 2)
+            self.assertTrue((root / "audit.json").is_file())
 
 
 if __name__ == "__main__":
